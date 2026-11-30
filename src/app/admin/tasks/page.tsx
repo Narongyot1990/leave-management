@@ -71,8 +71,7 @@ export default function AdminTasksPage() {
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
         <PageHeader 
-          title="Task management"
-          subtitle="Create quizzes and track submissions"
+          title="Tasks"
           backHref="/admin/home"
           rightContent={
             <button

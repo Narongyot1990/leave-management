@@ -3,6 +3,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bell, Inbox } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
+import AdminSectionTabs from '@/components/AdminSectionTabs';
+import { approvalViews } from '@/lib/admin-navigation';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import AdminBranchFilter from '@/components/AdminBranchFilter';
@@ -194,12 +196,13 @@ export default function AdminApprovePage() {
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
         <PageHeader
-          title="Leave approvals"
+          title="Approvals"
           backHref="/admin/home"
           rightContent={
             <span className="badge badge-accent">{requests.length} requests</span>
           }
         />
+        <AdminSectionTabs views={approvalViews} />
 
         <div className="px-4 lg:px-8 py-3">
           <div className="max-w-3xl mx-auto space-y-4">

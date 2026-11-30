@@ -5,11 +5,17 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { 
   CheckCircle2, XCircle, Clock, MapPin, Inbox, MessageSquare, 
-  ChevronLeft, Calendar, Briefcase, MapPinned, Search, Filter,
-  Trash2, Edit, Save, X, LayoutDashboard, History, MoreVertical,
-  ArrowRight, Users, Trash, Check, AlertCircle
+  ChevronLeft, Calendar, Briefcase, MapPinned,
+  Trash2, Edit, Save, X, MoreVertical,
+  ArrowRight, Users, Trash, Check
 } from 'lucide-react';
 import Sidebar from '@/components/Sidebar';
+import PageHeader from '@/components/PageHeader';
+import AdminBranchFilter from '@/components/AdminBranchFilter';
+import { AdminToolbarSearch, adminToolbarField } from '@/components/AdminToolbar';
+import AdminTabChips from '@/components/AdminTabChips';
+import AdminSectionTabs from '@/components/AdminSectionTabs';
+import { attendanceViews } from '@/lib/admin-navigation';
 import BottomNav from '@/components/BottomNav';
 import { useToast } from '@/components/Toast';
 import { useBranches } from '@/hooks/useBranches';
@@ -244,97 +250,54 @@ export default function AdminCorrectionPage() {
   if (!user) return null;
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)' }}>
+    <div className="h-dvh flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)' }}>
       <Sidebar role="admin" />
       
       <div className="lg:pl-[240px] flex-1 flex flex-col min-h-0 bg-[var(--bg-inset)]/30">
-        {/* Superior Header */}
-        <header className="px-6 py-6 border-b border-[var(--border)] bg-[var(--bg-surface)] mt-2 mx-4 rounded-3xl flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-sm">
-          <div className="flex items-center gap-4">
-             <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20">
-                <LayoutDashboard className="w-6 h-6 text-indigo-500" />
-             </div>
-             <div>
-                <h1 className="text-xl font-black tracking-tight leading-none uppercase">Attendance Manager</h1>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] opacity-30 mt-1">Management Command Center</p>
-             </div>
+        <PageHeader title="Attendance" backHref="/admin/home" />
+        <AdminSectionTabs views={attendanceViews} />
+
+        <div className="px-4 pt-2 md:px-6">
+          <AdminTabChips
+            compact
+            activeKey={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { key: 'pending', label: `Pending (${requests.length})` },
+              { key: 'all', label: 'All Records' },
+            ]}
+          />
+        </div>
+
+        <div className="grid shrink-0 gap-1.5 px-4 py-2 md:px-6">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {activeTab === 'all' && (
+              <AdminToolbarSearch label="Search by employee name" placeholder="Search employees" value={searchName} onChange={setSearchName} />
+            )}
+            <AdminBranchFilter
+              selectedBranch={selectedBranch}
+              onSelectBranch={setSelectedBranch}
+              branchCodes={branches.map(branch => branch.code)}
+              className="w-28 shrink-0"
+            />
+            {(selectedBranch !== 'all' || (activeTab === 'all' && (startDate || endDate || searchName))) && (
+              <button
+                type="button"
+                onClick={() => { setStartDate(''); setEndDate(''); setSearchName(''); setSelectedBranch('all'); }}
+                aria-label="Clear filters"
+                title="Clear filters"
+                className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-secondary)]"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
-
-          <div className="flex bg-[var(--bg-inset)] p-1.5 rounded-2xl border border-[var(--border)]">
-             <button 
-               onClick={() => setActiveTab('pending')}
-               className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'pending' ? 'bg-[var(--bg-surface)] text-indigo-500 shadow-sm border border-[var(--border)]' : 'opacity-40 hover:opacity-100'}`}
-             >
-                <AlertCircle className="w-3.5 h-3.5" />
-                Pending ({requests.length})
-             </button>
-             <button 
-               onClick={() => setActiveTab('all')}
-               className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'all' ? 'bg-[var(--bg-surface)] text-indigo-500 shadow-sm border border-[var(--border)]' : 'opacity-40 hover:opacity-100'}`}
-             >
-                <History className="w-3.5 h-3.5" />
-                All Records
-             </button>
-          </div>
-        </header>
-
-        {/* Global Filter Bar */}
-        <div className="px-4 py-4 md:px-6">
-           <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-[24px] p-4 flex flex-wrap items-center gap-4 shadow-sm">
-             <div className="relative flex-1 min-w-[200px]">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 opacity-20" />
-                <input 
-                  type="text" 
-                  placeholder="Search by employee name..."
-                  value={searchName}
-                  onChange={(e) => setSearchName(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-[var(--bg-inset)] border border-[var(--border)] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all placeholder:opacity-30"
-                />
-             </div>
-
-             <div className="flex items-center gap-2 min-w-[140px]">
-                <Filter className="w-3.5 h-3.5 opacity-20" />
-                <select 
-                  value={selectedBranch}
-                  onChange={(e) => setSelectedBranch(e.target.value)}
-                  className="bg-transparent text-xs font-black uppercase tracking-widest focus:outline-none cursor-pointer"
-                >
-                  <option value="all">All branches</option>
-                  {branches.map(b => (
-                    <option key={b.code} value={b.code}>{b.code}</option>
-                  ))}
-                </select>
-             </div>
-
-             {activeTab === 'all' && (
-               <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--bg-inset)] border border-[var(--border)]">
-                     <Calendar className="w-3.5 h-3.5 opacity-20" />
-                     <input 
-                       type="date" 
-                       value={startDate} 
-                       onChange={(e) => setStartDate(e.target.value)}
-                       className="bg-transparent text-[10px] font-black uppercase tracking-tighter"
-                     />
-                     <span className="opacity-20">to</span>
-                     <input 
-                       type="date" 
-                       value={endDate}
-                       onChange={(e) => setEndDate(e.target.value)}
-                       className="bg-transparent text-[10px] font-black uppercase tracking-tighter"
-                     />
-                  </div>
-                  {(startDate || endDate || searchName) && (
-                    <button 
-                      onClick={() => { setStartDate(''); setEndDate(''); setSearchName(''); setSelectedBranch('all'); }}
-                      className="p-2.5 rounded-xl bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white transition-all"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-               </div>
-             )}
-           </div>
+          {activeTab === 'all' && (
+            <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:max-w-sm">
+              <input aria-label="From date" type="date" value={startDate} onChange={event => setStartDate(event.target.value)} className={`${adminToolbarField} w-full`} />
+              <input aria-label="To date" type="date" value={endDate} onChange={event => setEndDate(event.target.value)} className={`${adminToolbarField} w-full`} />
+            </div>
+          )}
         </div>
 
         <main className="flex-1 overflow-y-auto custom-scrollbar px-4 py-2 md:px-6">

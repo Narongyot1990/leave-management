@@ -73,7 +73,7 @@ export default function AdminLoginPage() {
         className="w-full max-w-[340px] relative z-10"
       >
         <div className="text-center mb-16">
-          <h1 className="text-4xl font-black tracking-tighter" style={{ color: 'var(--text-primary)' }}>Admin Portal</h1>
+          <h1 className="text-4xl font-black tracking-tighter" style={{ color: 'var(--text-primary)' }}>Admin Sign In</h1>
           <p className="text-[10px] font-black mt-2 opacity-30 uppercase tracking-[0.4em]" style={{ color: 'var(--text-primary)' }}>Authorized Access</p>
         </div>
 

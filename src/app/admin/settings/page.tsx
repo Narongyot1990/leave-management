@@ -5,8 +5,9 @@
 import { useState, useEffect, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSearchParams } from 'next/navigation';
-import { CheckCircle2, MapPin, User, Phone, Save, ArrowLeft, Loader2, CreditCard, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, MapPin, Phone, Save, Loader2, CreditCard, ShieldCheck } from 'lucide-react';
 import Sidebar from '@/components/Sidebar';
+import PageHeader from '@/components/PageHeader';
 import BottomNav from '@/components/BottomNav';
 import ProfileOverview from '@/components/AdminProfile';
 import { useAdminSession } from '@/hooks/useAdminSession';
@@ -82,19 +83,14 @@ function SettingsContent() {
 
   if (view === 'profile') {
     return (
-      <div className="min-h-screen" style={{ background: 'var(--bg-base)' }}>
+      <div className="min-h-dvh pb-[calc(3.5rem+env(safe-area-inset-bottom)+1rem)] lg:pb-6" style={{ background: 'var(--bg-base)' }}>
         <Sidebar role={role} />
         <div className="lg:pl-[240px]">
-           <header className="px-4 py-4 flex items-center justify-between">
-              <button 
-                onClick={() => setView('settings')}
-                className="w-10 h-10 rounded-xl bg-[var(--bg-inset)] border border-[var(--border)] flex items-center justify-center"
-              >
-                 <ArrowLeft className="w-5 h-5" />
-              </button>
-              <h1 className="text-xl font-black tracking-tighter uppercase opacity-30">My Profile</h1>
-              <div className="w-10" /> 
-           </header>
+           <PageHeader
+             title="Profile"
+             backHref="/admin/home"
+             rightContent={<button type="button" onClick={() => setView('settings')} className="btn btn-secondary">Settings</button>}
+           />
            <ProfileOverview language="en" user={user} isMe={true} onEditClick={() => setView('settings')} />
         </div>
         <BottomNav role={role} />
@@ -103,27 +99,17 @@ function SettingsContent() {
   }
 
   return (
-    <div className="min-h-screen pb-[120px]" style={{ background: 'var(--bg-base)' }}>
+    <div className="min-h-dvh pb-[calc(3.5rem+env(safe-area-inset-bottom)+1rem)] lg:pb-6" style={{ background: 'var(--bg-base)' }}>
       <Sidebar role={role} />
 
       <div className="lg:pl-[240px]">
-        {/* Compact Page Header */}
-        <header className="px-6 pt-8 pb-4">
-           <div className="max-w-xl mx-auto flex items-center justify-between">
-              <div>
-                 <h1 className="text-2xl font-black tracking-tighter">Profile settings</h1>
-                 <p className="text-[9px] font-black uppercase tracking-widest opacity-30">Personal Settings</p>
-              </div>
-              <button 
-                onClick={() => setView('profile')}
-                className="w-10 h-10 rounded-xl bg-[var(--accent-light)] flex items-center justify-center border border-[var(--accent)]/10 text-[var(--accent)] shadow-sm"
-              >
-                 <User className="w-5 h-5" />
-              </button>
-           </div>
-        </header>
+        <PageHeader
+          title="Settings"
+          backHref="/admin/home"
+          rightContent={<button type="button" onClick={() => setView('profile')} className="btn btn-secondary">Profile</button>}
+        />
 
-        <main className="px-6 max-w-xl mx-auto">
+        <main className="mx-auto max-w-xl px-4 py-4 lg:px-6">
           <AnimatePresence>
             {saved && (
               <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 mb-4 flex items-center gap-3">

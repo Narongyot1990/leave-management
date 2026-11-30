@@ -27,7 +27,9 @@ export default function PageHeader({ title, subtitle, backHref, showThemeToggle,
             <motion.button
               whileTap={{ scale: 0.9 }}
               onClick={() => router.push(backHref)}
-              className="btn-ghost w-9 h-9 p-0 shrink-0 rounded-[var(--radius-md)]"
+              aria-label={backHref === '/admin/home' ? 'Back to Home' : 'Go back'}
+              title={backHref === '/admin/home' ? 'Back to Home' : undefined}
+              className="btn-ghost inline-flex w-9 h-9 items-center justify-center p-0 shrink-0 rounded-[var(--radius-md)]"
             >
               <ArrowLeft className="w-[18px] h-[18px]" />
             </motion.button>
