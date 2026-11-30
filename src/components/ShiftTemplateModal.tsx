@@ -77,38 +77,38 @@ export default function ShiftTemplateModal({ open, onClose, onChanged }: Props) 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('success', editId ? 'อัปเดต Template สำเร็จ' : 'สร้าง Template สำเร็จ');
+        showToast('success', editId ? 'Shift template updated' : 'Shift template created');
         await fetchShifts();
         onChanged();
         setShowForm(false);
         setEditId(null);
         setForm(emptyForm());
       } else {
-        showToast('error', data.error || 'ไม่สามารถบันทึกได้');
+        showToast('error', data.error || 'Unable to save changes');
       }
     } catch (err) {
       console.error(err);
-      showToast('error', 'ระบบขัดข้อง');
+      showToast('error', 'Something went wrong');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('ลบ Shift Template นี้?')) return;
+    if (!confirm('Delete this shift template?')) return;
     try {
       const res = await fetch(`/api/shifts/${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
-        showToast('success', 'ลบ Template เรียบร้อยแล้ว');
+        showToast('success', 'Shift template deleted');
         await fetchShifts();
         onChanged();
       } else {
-        showToast('error', data.error || 'ไม่สามารถลบได้');
+        showToast('error', data.error || 'Unable to delete the shift template');
       }
     } catch (err) {
       console.error(err);
-      showToast('error', 'ระบบขัดข้อง');
+      showToast('error', 'Something went wrong');
     }
   };
 
@@ -152,16 +152,16 @@ export default function ShiftTemplateModal({ open, onClose, onChanged }: Props) 
                     style={{ background: 'var(--bg-inset)', border: '1px solid var(--border)' }}
                   >
                     <p className="text-[9px] font-black uppercase tracking-widest opacity-40">
-                      {editId ? 'แก้ไข Template' : 'Template ใหม่'}
+                      {editId ? 'Edit shift template' : 'New shift template'}
                     </p>
 
                     {/* Name */}
                     <div>
-                      <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1">ชื่อ Shift</label>
+                      <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1">Shift name</label>
                       <input
                         value={form.name}
                         onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                        placeholder="เช่น เช้า, กลางคืน, บ่าย..."
+                        placeholder="e.g. Morning, Night, Afternoon"
                         className="w-full h-9 rounded-lg bg-[var(--bg-surface)] border border-[var(--border)] px-3 text-[12px] font-bold focus:border-indigo-500 outline-none"
                       />
                     </div>
@@ -169,7 +169,7 @@ export default function ShiftTemplateModal({ open, onClose, onChanged }: Props) 
                     {/* Times */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1">เวลาเข้า</label>
+                        <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1">Start time</label>
                         <div className="flex gap-1.5">
                           <select
                             value={form.startHour}
@@ -190,7 +190,7 @@ export default function ShiftTemplateModal({ open, onClose, onChanged }: Props) 
                         </div>
                       </div>
                       <div>
-                        <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1">เวลาออก</label>
+                        <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1">End time</label>
                         <div className="flex gap-1.5">
                           <select
                             value={form.endHour}
@@ -214,7 +214,7 @@ export default function ShiftTemplateModal({ open, onClose, onChanged }: Props) 
 
                     {/* Color */}
                     <div>
-                      <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1.5">สี</label>
+                      <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1.5">Color</label>
                       <div className="flex gap-2 flex-wrap">
                         {PRESET_COLORS.map(c => (
                           <button key={c} onClick={() => setForm(f => ({ ...f, color: c }))}
@@ -235,13 +235,13 @@ export default function ShiftTemplateModal({ open, onClose, onChanged }: Props) 
 
                     <div className="flex gap-2 pt-1">
                       <button onClick={() => setShowForm(false)} className="flex-1 h-9 rounded-lg border border-[var(--border)] text-[11px] font-black text-[var(--text-muted)] hover:bg-[var(--bg-surface)] transition-colors">
-                        ยกเลิก
+                        Cancel
                       </button>
                       <button onClick={handleSave} disabled={saving || !form.name.trim()}
                         className="flex-1 h-9 rounded-lg text-[11px] font-black text-white flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors"
                         style={{ background: form.color }}>
                         <Save className="w-3.5 h-3.5" />
-                        {saving ? 'กำลังบันทึก...' : 'บันทึก'}
+                        {saving ? 'Saving...' : 'Save'}
                       </button>
                     </div>
                   </motion.div>
@@ -256,7 +256,7 @@ export default function ShiftTemplateModal({ open, onClose, onChanged }: Props) 
               ) : shifts.length === 0 ? (
                 <div className="text-center py-8 opacity-30">
                   <Clock className="w-10 h-10 mx-auto mb-2 opacity-40" />
-                  <p className="text-[11px] font-black uppercase tracking-widest">ยังไม่มี Template</p>
+                  <p className="text-[11px] font-black uppercase tracking-widest">No shift templates yet</p>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -285,7 +285,7 @@ export default function ShiftTemplateModal({ open, onClose, onChanged }: Props) 
                 <button onClick={handleNew}
                   className="w-full h-9 rounded-xl bg-indigo-500 text-white text-[11px] font-black flex items-center justify-center gap-2 hover:bg-indigo-600 transition-colors">
                   <Plus className="w-4 h-4" />
-                  เพิ่ม Template ใหม่
+                  Add shift template
                 </button>
               </div>
             )}

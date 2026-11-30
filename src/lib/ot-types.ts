@@ -56,8 +56,17 @@ export const INCOME_CLAIM_TYPES: Record<string, IncomeClaimTypeMeta> = {
 
 export const INCOME_CLAIM_TYPE_LIST = Object.values(INCOME_CLAIM_TYPES);
 
-export function getIncomeClaimTypeMeta(value: string): IncomeClaimTypeMeta {
-  return INCOME_CLAIM_TYPES[value] ?? {
+const ENGLISH_CLAIM_LABELS: Record<string, string> = {
+  ot: 'OT (flat daily rate)',
+  holiday_work: 'Holiday work',
+  extra_trip: 'Extra trip / long haul',
+  night_shift: 'Night shift',
+};
+
+export function getIncomeClaimTypeMeta(value: string, language: 'th' | 'en' = 'th'): IncomeClaimTypeMeta {
+  const meta = INCOME_CLAIM_TYPES[value];
+  if (meta) return language === 'en' ? { ...meta, label: ENGLISH_CLAIM_LABELS[value] ?? meta.label } : meta;
+  return {
     value,
     label: value,
     icon: FileText,

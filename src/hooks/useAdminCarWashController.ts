@@ -6,14 +6,12 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import 'dayjs/locale/th';
 import type { ProfileUser } from '@/components/ProfileModal';
 import type { CarWashActivity as Activity, CarWashUser as UserInfo } from '@/components/AdminCarWashActivityCard';
 import { usePusher } from '@/hooks/usePusher';
 
 dayjs.extend(isoWeek);
 dayjs.extend(relativeTime);
-dayjs.locale('th');
 
 export interface DriverOption {
   _id: string;
@@ -28,6 +26,7 @@ interface ControllerUser {
 }
 
 export function useAdminCarWashController(user: ControllerUser | null) {
+  const userId = user?.id;
   const [activities, setActivities] = useState<Activity[]>([]);
   const [drivers, setDrivers] = useState<DriverOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,14 +80,14 @@ export function useAdminCarWashController(user: ControllerUser | null) {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     fetch('/api/users?status=active')
       .then((response) => response.json())
       .then((data) => {
         if (data.success) setDrivers(data.users || []);
       })
       .catch(console.error);
-  }, [user]);
+  }, [userId]);
 
   const fetchActivities = useCallback(async (page: number, append = false) => {
     if (page === 1) setLoading(true);
@@ -117,10 +116,10 @@ export function useAdminCarWashController(user: ControllerUser | null) {
   }, [selectedDriver, startDate, endDate, filterActivityType]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     pageRef.current = 1;
     fetchActivities(1);
-  }, [user, selectedDriver, startDate, endDate, filterActivityType, fetchActivities]);
+  }, [userId, fetchActivities]);
 
   useEffect(() => {
     if (!hasMore || loadingMore) return;
@@ -281,7 +280,7 @@ export function useAdminCarWashController(user: ControllerUser | null) {
   }, [updateActivity, user]);
 
   const handleDelete = useCallback(async (activityId: string) => {
-    if (!user || !confirm('เธ•เนเธญเธเธเธฒเธฃเธฅเธเธเธดเธเธเธฃเธฃเธกเธเธตเน?')) return;
+    if (!user || !confirm('Delete this activity?')) return;
     try {
       const response = await fetch(`/api/car-wash/${activityId}?visitorId=${user.id}`, { method: 'DELETE' });
       const data = await response.json();

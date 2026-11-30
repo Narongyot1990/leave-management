@@ -26,12 +26,13 @@ export interface ProfileUser {
 }
 
 interface ProfileModalProps {
+  language?: 'th' | 'en';
   user: ProfileUser | null;
   open: boolean;
   onClose: () => void;
 }
 
-export default function ProfileModal({ user, open, onClose }: ProfileModalProps) {
+export default function ProfileModal({ user, open, onClose, language = 'th' }: ProfileModalProps) {
   const [fullUser, setFullUser] = useState<ProfileUser | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -127,12 +128,12 @@ export default function ProfileModal({ user, open, onClose }: ProfileModalProps)
                       className="w-10 h-10 rounded-full border-4 animate-spin" 
                       style={{ borderColor: 'var(--border)', borderTopColor: 'var(--accent)' }} 
                     />
-                    <p style={{ color: 'var(--text-muted)' }}>กำลังโหลด...</p>
+                    <p style={{ color: 'var(--text-muted)' }}>{language === 'en' ? 'Loading...' : 'กำลังโหลด...'}</p>
                   </div>
                 </div>
               ) : (
                 <div className="h-full overflow-y-auto">
-                  <DriverProfile user={displayUser} isMe={false} />
+                  <DriverProfile language={language} user={displayUser} isMe={false} />
                 </div>
               )}
             </div>

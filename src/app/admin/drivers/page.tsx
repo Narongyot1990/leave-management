@@ -155,7 +155,7 @@ function DriverManagementContent() {
 
   const handleNewDriver = useCallback((data: { displayName?: string }) => {
     fetchDrivers();
-    showToast('notification', `พนักงานใหม่ลงทะเบียน: ${data?.displayName || 'พนักงาน'}`);
+    showToast('notification', `New employee registration: ${data?.displayName || 'Employee'}`);
   }, [fetchDrivers, showToast]);
 
   usePusher('users', [
@@ -271,7 +271,7 @@ function DriverManagementContent() {
       <Sidebar role={role} />
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
-        <PageHeader title="จัดการพนักงาน" subtitle="เพิ่ม/แก้ไข/เปิดใช้งานพนักงาน" backHref="/admin/home" />
+        <PageHeader title="Staff management" subtitle="Add, edit, and activate staff accounts" backHref="/admin/home" />
 
         <div className="px-4 lg:px-8 py-3">
           <div className="max-w-3xl mx-auto flex flex-col gap-4">
@@ -296,7 +296,7 @@ function DriverManagementContent() {
             }}
           >
             <p className="text-fluid-lg font-extrabold" style={{ color: activeTab === 'all' ? 'white' : 'var(--accent)' }}>{allPersonnel.length}</p>
-            <p className="text-fluid-xs" style={{ color: activeTab === 'all' ? 'white' : 'var(--text-muted)' }}>ทั้งหมด</p>
+            <p className="text-fluid-xs" style={{ color: activeTab === 'all' ? 'white' : 'var(--text-muted)' }}>All</p>
           </button>
           <button
             onClick={() => setActiveTab('pending')}
@@ -309,7 +309,7 @@ function DriverManagementContent() {
             <p className="text-fluid-lg font-extrabold" style={{ color: activeTab === 'pending' ? 'white' : 'var(--warning)' }}>
               {personnelList.filter(d => d.status === 'pending').length}
             </p>
-            <p className="text-fluid-xs" style={{ color: activeTab === 'pending' ? 'white' : 'var(--text-muted)' }}>รอยืนยัน</p>
+            <p className="text-fluid-xs" style={{ color: activeTab === 'pending' ? 'white' : 'var(--text-muted)' }}>Pending confirmation</p>
           </button>
           <button
             onClick={() => setActiveTab('active')}
@@ -322,7 +322,7 @@ function DriverManagementContent() {
             <p className="text-fluid-lg font-extrabold" style={{ color: activeTab === 'active' ? 'white' : 'var(--success)' }}>
               {personnelList.filter(d => d.status === 'active').length}
             </p>
-            <p className="text-fluid-xs" style={{ color: activeTab === 'active' ? 'white' : 'var(--text-muted)' }}>พร้อมใช้</p>
+            <p className="text-fluid-xs" style={{ color: activeTab === 'active' ? 'white' : 'var(--text-muted)' }}>Active</p>
           </button>
         </div>
 
@@ -330,7 +330,7 @@ function DriverManagementContent() {
           {loading ? (
             <AdminLoadingState className="py-12" />
           ) : personnelList.length === 0 ? (
-            <AdminEmptyState icon={Users} message="ไม่พบพนักงาน" />
+            <AdminEmptyState icon={Users} message="No employees found" />
           ) : (
             <div className="space-y-3">
               {personnelList.map((driver) => (
@@ -376,7 +376,7 @@ function DriverManagementContent() {
                       {driver.name && driver.surname ? `${driver.name} ${driver.surname}` : driver.lineDisplayName}
                     </h3>
                     <p className="text-[10px] font-medium" style={{ color: isUserOnline(driver.lastSeen) ? 'var(--success)' : 'var(--text-muted)' }}>
-                      {isUserOnline(driver.lastSeen) ? 'ออนไลน์' : formatRelativeTime(driver.lastSeen)}
+                      {isUserOnline(driver.lastSeen) ? 'Online' : formatRelativeTime(driver.lastSeen, 'en')}
                     </p>
                   </div>
 
@@ -441,8 +441,8 @@ function DriverManagementContent() {
                   </div>
                   <div>
                     <h2 className="text-fluid-lg font-black uppercase tracking-tight" style={{ color: 'var(--text-primary)' }}>
-                      {selectedPersonnel.status === 'pending' ? 'Step 1: อนุมัติพนักงาน' : 
-                       !selectedPersonnel.branch ? 'Step 2: ระบุสาขา' : 'Step 3: ข้อมูลพนักงาน'}
+                      {selectedPersonnel.status === 'pending' ? 'Step 1: Approve employee' :
+                       !selectedPersonnel.branch ? 'Step 2: Assign a branch' : 'Step 3: Employee details'}
                     </h2>
                     <p className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-tighter">
                       {selectedPersonnel.status === 'pending' ? 'Activate New Employee' : 
@@ -473,7 +473,7 @@ function DriverManagementContent() {
                   <div className="space-y-4">
                     <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5 text-center">
                       <p className="text-xs font-bold text-amber-500 leading-relaxed">
-                        พนักงานใหม่รอการยืนยันตัวตนเข้าระบบ ITL <br/> กรุณาตรวจสอบและกดยืนยันด้านล่าง
+                        This employee is waiting for account verification. <br/> Review the details and confirm below.
                       </p>
                     </div>
                     <div className="flex gap-2">
@@ -491,7 +491,7 @@ function DriverManagementContent() {
                         className="btn flex-1 h-14 text-sm font-black uppercase tracking-widest disabled:opacity-50 shadow-xl shadow-emerald-500/10"
                         style={{ background: 'var(--success)', color: 'white' }}
                       >
-                        {actionLoading === selectedPersonnel._id ? 'กำลัง...' : '1. ยืนยันพนักงาน'}
+                        {actionLoading === selectedPersonnel._id ? 'Processing...' : '1. Confirm employee'}
                       </button>
                       <button
                         type="button"
@@ -512,7 +512,7 @@ function DriverManagementContent() {
                         <div className="p-4 rounded-xl border border-blue-500/20 bg-blue-500/5 space-y-3">
                           {role === 'admin' ? (
                             <div>
-                              <label className="block text-fluid-xs font-black uppercase tracking-widest mb-1 text-blue-500">2. เลือกตำแหน่งงาน (Role)</label>
+                              <label className="block text-fluid-xs font-black uppercase tracking-widest mb-1 text-blue-500">2. Select a role</label>
                               <div className="grid grid-cols-2 gap-2">
                                 <button
                                   type="button"
@@ -532,12 +532,12 @@ function DriverManagementContent() {
                             </div>
                           ) : (
                             <div className="bg-blue-500/10 p-3 rounded-lg border border-blue-500/20">
-                              <p className="text-[10px] font-black text-blue-500 uppercase">ตำแหน่งงาน: DRIVER (พนักงานขับรถ)</p>
-                              <p className="text-[9px] text-blue-500/70">สิทธิ์ Leader จะเปิดใช้งาน Driver ได้เท่านั้น</p>
+                              <p className="text-[10px] font-black text-blue-500 uppercase">Role: Driver</p>
+                              <p className="text-[9px] text-blue-500/70">Leaders can only activate driver accounts.</p>
                             </div>
                           )}
                           <div>
-                            <label className="block text-fluid-xs font-black uppercase tracking-widest mb-1 text-blue-500">3. เลือกสาขาที่สังกัด</label>
+                            <label className="block text-fluid-xs font-black uppercase tracking-widest mb-1 text-blue-500">3. Assign a branch</label>
                             {role === 'admin' ? (
                               <select
                                 value={selectedPersonnel.branch || ''}
@@ -545,14 +545,14 @@ function DriverManagementContent() {
                                 className="input border-blue-500/30 bg-blue-500/5 focus:border-blue-500"
                                 required
                               >
-                                <option value="">-- ระบุสาขา --</option>
+                                <option value="">-- Select a branch --</option>
                                 {(branchesLoading ? [] : branches).map(b => (
                                   <option key={b.code} value={b.code}>{b.code} - {b.name}</option>
                                 ))}
                               </select>
                             ) : (
                               <div className="input border-blue-500/30 bg-blue-500/20 flex items-center px-3 text-sm font-bold text-blue-600">
-                                สาขา {user?.branch} (ตามสิทธิ์ผู้ดูแล)
+                                Branch {user?.branch} (based on your access)
                               </div>
                             )}
                           </div>
@@ -562,14 +562,14 @@ function DriverManagementContent() {
                           disabled={!selectedPersonnel.branch || actionLoading === selectedPersonnel._id} 
                           className="btn btn-primary w-full h-14 text-sm font-black uppercase tracking-widest shadow-xl shadow-blue-500/10"
                         >
-                          {actionLoading === selectedPersonnel._id ? 'กำลัง...' : 'บันทึกและเปิดใช้งาน'}
+                          {actionLoading === selectedPersonnel._id ? 'Processing...' : 'Save and activate'}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeactivate(selectedPersonnel._id)}
                           className="btn btn-ghost w-full text-[10px] uppercase font-black tracking-widest opacity-50"
                         >
-                          ย้อนกลับไปรออนุมัติ (Deactivate)
+                          Return to pending
                         </button>
                       </div>
                     ) : (
@@ -577,7 +577,7 @@ function DriverManagementContent() {
                         {role === 'admin' && (
                           <div className="pt-1">
                             <label className="block text-fluid-xs font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--text-muted)' }}>
-                              ตำแหน่งงาน (Role)
+                              Role
                             </label>
                             <div className="grid grid-cols-2 gap-2">
                               <button
@@ -636,27 +636,27 @@ function DriverManagementContent() {
 
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>ชื่อ</label>
-                            <input type="text" value={selectedPersonnel.name || ''} onChange={(e) => setSelectedTextField('name', e.target.value)} className="input" placeholder="กรอกชื่อ" required />
+                            <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>First name</label>
+                            <input type="text" value={selectedPersonnel.name || ''} onChange={(e) => setSelectedTextField('name', e.target.value)} className="input" placeholder="Enter first name" required />
                           </div>
                           <div>
-                            <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>นามสกุล</label>
-                            <input type="text" value={selectedPersonnel.surname || ''} onChange={(e) => setSelectedTextField('surname', e.target.value)} className="input" placeholder="กรอกนามสกุล" required />
+                            <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>Last name</label>
+                            <input type="text" value={selectedPersonnel.surname || ''} onChange={(e) => setSelectedTextField('surname', e.target.value)} className="input" placeholder="Enter last name" required />
                           </div>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>รหัสพนักงาน</label>
-                            <input type="text" value={selectedPersonnel.employeeId || ''} onChange={(e) => setSelectedTextField('employeeId', e.target.value)} className="input" placeholder="กรอกรหัส" />
+                            <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>Employee ID</label>
+                            <input type="text" value={selectedPersonnel.employeeId || ''} onChange={(e) => setSelectedTextField('employeeId', e.target.value)} className="input" placeholder="Enter employee ID" />
                           </div>
                           <div>
-                            <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>เบอร์โทรศัพท์</label>
+                            <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>Phone number</label>
                             <input type="tel" value={selectedPersonnel.phone || ''} onChange={(e) => setSelectedTextField('phone', e.target.value)} className="input" placeholder="08x-xxxxxxx" />
                           </div>
                         </div>
                         
                         <div>
-                          <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>ปรับเปลี่ยนสาขา</label>
+                          <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>Change branch</label>
                           <select
                             value={selectedPersonnel.branch || ''}
                             onChange={(e) => setSelectedBranchValue(e.target.value)}
@@ -673,11 +673,11 @@ function DriverManagementContent() {
                         <div className="rounded-2xl border border-[var(--border)] overflow-hidden">
                           <div className="flex items-center gap-2 px-3 py-2 bg-[var(--bg-inset)]">
                             <CalendarDays className="w-3.5 h-3.5 text-[var(--accent)]" />
-                            <span className="text-[10px] font-black uppercase tracking-widest opacity-60">วันลาคงเหลือ (Leave Quota)</span>
+                            <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Leave balances</span>
                           </div>
                           <div className="grid grid-cols-4 gap-0 divide-x divide-[var(--border)]">
                             <div className="p-3">
-                              <label className="block text-[8px] font-black uppercase tracking-widest text-emerald-500 mb-1.5">พักร้อน</label>
+                              <label className="block text-[8px] font-black uppercase tracking-widest text-emerald-500 mb-1.5">Annual leave</label>
                               <input
                                 type="number"
                                 min="0"
@@ -686,10 +686,10 @@ function DriverManagementContent() {
                                 onChange={(e) => setSelectedQuotaField('vacationDays', Number(e.target.value))}
                                 className="w-full text-center text-lg font-black bg-transparent border-0 focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded-lg p-1"
                               />
-                              <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">วัน</p>
+                              <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">days</p>
                             </div>
                             <div className="p-3">
-                              <label className="block text-[8px] font-black uppercase tracking-widest text-rose-500 mb-1.5">ลาป่วย</label>
+                              <label className="block text-[8px] font-black uppercase tracking-widest text-rose-500 mb-1.5">Sick leave</label>
                               <input
                                 type="number"
                                 min="0"
@@ -698,10 +698,10 @@ function DriverManagementContent() {
                                 onChange={(e) => setSelectedQuotaField('sickDays', Number(e.target.value))}
                                 className="w-full text-center text-lg font-black bg-transparent border-0 focus:outline-none focus:ring-1 focus:ring-rose-500 rounded-lg p-1"
                               />
-                              <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">วัน</p>
+                              <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">days</p>
                             </div>
                             <div className="p-3">
-                              <label className="block text-[8px] font-black uppercase tracking-widest text-amber-500 mb-1.5">ลากิจ</label>
+                              <label className="block text-[8px] font-black uppercase tracking-widest text-amber-500 mb-1.5">Personal leave</label>
                               <input
                                 type="number"
                                 min="0"
@@ -710,10 +710,10 @@ function DriverManagementContent() {
                                 onChange={(e) => setSelectedQuotaField('personalDays', Number(e.target.value))}
                                 className="w-full text-center text-lg font-black bg-transparent border-0 focus:outline-none focus:ring-1 focus:ring-amber-500 rounded-lg p-1"
                               />
-                              <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">วัน</p>
+                              <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">days</p>
                             </div>
                             <div className="p-3">
-                              <label className="block text-[8px] font-black uppercase tracking-widest text-slate-400 mb-1.5">กิจ (ไม่มีค่าจ้าง)</label>
+                              <label className="block text-[8px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Unpaid leave</label>
                               <input
                                 type="number"
                                 min="0"
@@ -722,15 +722,15 @@ function DriverManagementContent() {
                                 onChange={(e) => setSelectedQuotaField('unpaidDays', Number(e.target.value))}
                                 className="w-full text-center text-lg font-black bg-transparent border-0 focus:outline-none focus:ring-1 focus:ring-slate-400 rounded-lg p-1"
                               />
-                              <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">วัน</p>
+                              <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">days</p>
                             </div>
                           </div>
                         </div>
 
                         <div className="flex gap-3 pt-2">
-                        <button type="button" onClick={closePersonnelDetails} className="btn btn-secondary flex-1">ยกเลิก</button>
+                        <button type="button" onClick={closePersonnelDetails} className="btn btn-secondary flex-1">Cancel</button>
                           <button type="submit" disabled={actionLoading === selectedPersonnel._id} className="btn btn-primary flex-1 h-12 shadow-lg shadow-[var(--accent)]/10">
-                            {actionLoading === selectedPersonnel._id ? 'กำลัง...' : '3. บันทึกข้อมูล'}
+                            {actionLoading === selectedPersonnel._id ? 'Processing...' : '3. Save changes'}
                           </button>
                         </div>
 
@@ -742,7 +742,7 @@ function DriverManagementContent() {
                           style={{ color: 'var(--warning)' }}
                         >
                           <AlertCircle className="w-3.5 h-3.5" />
-                          ระงับการใช้งานพนักงาน (Deactivate)
+                          Deactivate employee
                         </button>
                       </div>
                     )}
@@ -765,17 +765,17 @@ function DriverManagementContent() {
                 <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: 'rgba(239,68,68,0.1)' }}>
                   <Trash2 className="w-7 h-7" style={{ color: 'var(--danger)' }} />
                 </div>
-                <h3 className="text-fluid-lg font-bold mb-2" style={{ color: 'var(--text-primary)' }}>ลบพนักงาน</h3>
+                <h3 className="text-fluid-lg font-bold mb-2" style={{ color: 'var(--text-primary)' }}>Delete employee</h3>
                 <p className="text-fluid-sm mb-3" style={{ color: 'var(--text-muted)' }}>
-                  ต้องการลบพนักงานคนนี้ใช่หรือไม่?<br/>
-                  การลบจะทำให้ข้อมูลการลาและบันทึกแทนหายไปด้วย
+                  Delete this employee?<br/>
+                  Their leave requests and records submitted on their behalf will also be deleted.
                 </p>
                 <div className="flex gap-3">
                   <button 
                     onClick={closeDeleteModal} 
                     className="btn btn-secondary flex-1"
                   >
-                    ยกเลิก
+                    Cancel
                   </button>
                   <button 
                     onClick={handleDeleteDriver} 
@@ -783,7 +783,7 @@ function DriverManagementContent() {
                     className="btn flex-1"
                     style={{ background: 'var(--danger)', color: 'white' }}
                   >
-                    {actionLoading ? 'กำลังลบ...' : 'ลบ'}
+                    {actionLoading ? 'Deleting...' : 'Delete'}
                   </button>
                 </div>
               </div>
@@ -791,7 +791,7 @@ function DriverManagementContent() {
         )}
       </AnimatePresence>
 
-      <ProfileModal user={profileUser} open={showProfile} onClose={closeProfile} />
+      <ProfileModal language="en" user={profileUser} open={showProfile} onClose={closeProfile} />
       <BottomNav role={role} />
     </div>
   );

@@ -13,7 +13,7 @@ import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
 import { useToast } from '@/components/Toast';
 import { useBranches } from '@/hooks/useBranches';
-import { formatDateThai } from '@/lib/date-utils';
+import { formatDate } from '@/lib/date-utils';
 import { usePusher } from '@/hooks/usePusher';
 
 interface AttendanceRecord {
@@ -100,7 +100,7 @@ export default function AdminCorrectionPage() {
         setRequests(data.corrections);
       }
     } catch {
-      showToast('error', 'ไม่สามารถโหลดข้อมูลคำขอได้');
+      showToast('error', 'Unable to load requests');
     } finally {
       setLoading(false);
     }
@@ -122,7 +122,7 @@ export default function AdminCorrectionPage() {
         setAllRecords(data.records);
       }
     } catch {
-      showToast('error', 'ไม่สามารถโหลดประวัติได้');
+      showToast('error', 'Unable to load history');
     } finally {
       setLoading(false);
     }
@@ -156,13 +156,13 @@ export default function AdminCorrectionPage() {
       });
       const data = await res.json();
       if (data.success) {
-        showToast('success', 'ดำเนินการเรียบร้อยแล้ว');
+        showToast('success', 'Request updated');
         setRequests(prev => prev.filter(r => r._id !== id));
       } else {
-        showToast('error', data.error || 'เกิดข้อผิดพลาด');
+        showToast('error', data.error || 'Something went wrong');
       }
     } catch {
-      showToast('error', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
+      showToast('error', 'Unable to connect to the server');
     } finally {
       setActionLoading(null);
     }
@@ -179,28 +179,28 @@ export default function AdminCorrectionPage() {
       });
       const data = await res.json();
       if (data.success) {
-        showToast('success', 'ปฏิเสธคำขอเรียบร้อยแล้ว');
+        showToast('success', 'Request rejected');
         setRequests(prev => prev.filter(r => r._id !== rejectingId));
         setShowRejectModal(false);
       }
     } catch {
-      showToast('error', 'เกิดข้อผิดพลาด');
+      showToast('error', 'Something went wrong');
     } finally {
       setActionLoading(null);
     }
   };
 
   const handleDeleteRecord = async (id: string) => {
-    if (!confirm('ยืนยันการลบประวัตินี้? ข้อมูลจะถูกลบถาวร')) return;
+    if (!confirm('Permanently delete this record?')) return;
     setActionLoading(id);
     try {
       const res = await fetch(`/api/attendance?id=${id}`, { method: 'DELETE' });
       if (res.ok) {
-        showToast('success', 'ลบข้อมูลเรียบร้อยแล้ว');
+        showToast('success', 'Record deleted');
         setAllRecords(prev => prev.filter(r => r._id !== id));
       }
     } catch {
-      showToast('error', 'เกิดข้อผิดพลาดในการลบ');
+      showToast('error', 'Unable to delete the record');
     } finally {
       setActionLoading(null);
     }
@@ -222,12 +222,12 @@ export default function AdminCorrectionPage() {
       });
       const data = await res.json();
       if (data.success) {
-        showToast('success', 'แก้ไขข้อมูลเรียบร้อยแล้ว');
+        showToast('success', 'Record updated');
         setAllRecords(prev => prev.map(r => r._id === editingRecord._id ? { ...r, ...editingRecord } : r));
         setEditingRecord(null);
       }
     } catch {
-      showToast('error', 'เกิดข้อผิดพลาดในการแก้ไข');
+      showToast('error', 'Unable to update the record');
     } finally {
       setActionLoading(null);
     }
@@ -285,7 +285,7 @@ export default function AdminCorrectionPage() {
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 opacity-20" />
                 <input 
                   type="text" 
-                  placeholder="ค้นหาชื่อพนักงาน..."
+                  placeholder="Search by employee name..."
                   value={searchName}
                   onChange={(e) => setSearchName(e.target.value)}
                   className="w-full pl-11 pr-4 py-3 rounded-xl bg-[var(--bg-inset)] border border-[var(--border)] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all placeholder:opacity-30"
@@ -299,7 +299,7 @@ export default function AdminCorrectionPage() {
                   onChange={(e) => setSelectedBranch(e.target.value)}
                   className="bg-transparent text-xs font-black uppercase tracking-widest focus:outline-none cursor-pointer"
                 >
-                  <option value="all">ทุกสาขา</option>
+                  <option value="all">All branches</option>
                   {branches.map(b => (
                     <option key={b.code} value={b.code}>{b.code}</option>
                   ))}
@@ -383,7 +383,7 @@ export default function AdminCorrectionPage() {
                               <div className="text-right">
                                  <p className="text-[9px] font-black uppercase opacity-20 mb-1">Requested At</p>
                                  <div className="px-2.5 py-1 rounded-lg bg-[var(--bg-inset)] border border-[var(--border)] text-[10px] font-black">
-                                    {new Date(req.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}
+                                    {new Date(req.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                                  </div>
                               </div>
                            </div>
@@ -394,7 +394,7 @@ export default function AdminCorrectionPage() {
                                     <p className="text-[8px] font-black uppercase tracking-[0.2em] opacity-30 mb-2">Correction Target</p>
                                     <div className="flex items-center gap-3 text-sm font-black text-indigo-500">
                                        <Calendar className="w-5 h-5 opacity-40" />
-                                       {formatDateThai(req.requestedTime)} | {new Date(req.requestedTime).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}
+                                       {formatDate(req.requestedTime, 'en')} | {new Date(req.requestedTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                                     </div>
                                  </div>
 
@@ -506,12 +506,12 @@ export default function AdminCorrectionPage() {
                                    <Clock className="w-4 h-4 text-indigo-400 opacity-40" />
                                    <div className="flex flex-col">
                                       <span className="text-[10px] font-black uppercase opacity-20 tracking-widest">TimeStamp</span>
-                                      <span className="text-xs font-black tabular-nums">{new Date(rec.timestamp).toLocaleTimeString('th-TH')}</span>
+                                      <span className="text-xs font-black tabular-nums">{new Date(rec.timestamp).toLocaleTimeString('en-GB')}</span>
                                    </div>
                                 </div>
                                 <div className="text-right">
                                    <span className="text-[10px] font-black uppercase opacity-20 block tracking-widest">Date</span>
-                                   <span className="text-[10px] font-bold">{new Date(rec.timestamp).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}</span>
+                                   <span className="text-[10px] font-bold">{new Date(rec.timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
                                 </div>
                              </div>
                            </motion.div>
@@ -531,18 +531,18 @@ export default function AdminCorrectionPage() {
           <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4">
              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowRejectModal(false)} className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
              <motion.div initial={{ scale: 0.9, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0, y: 20 }} className="relative w-full max-w-sm bg-[var(--bg-surface)] rounded-[32px] p-8 shadow-2xl border border-[var(--border)]">
-                <h3 className="text-xl font-black tracking-tight mb-2">ปฏิเสธคำขอ</h3>
-                <p className="text-xs font-bold opacity-40 mb-6 uppercase tracking-widest">ระบุเหตุผลในการไม่อนุมัติ</p>
+                <h3 className="text-xl font-black tracking-tight mb-2">Reject request</h3>
+                <p className="text-xs font-bold opacity-40 mb-6 uppercase tracking-widest">Enter a reason for rejection</p>
                 <textarea 
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
-                  placeholder="เช่น ข้อมูลเวลาไม่ชัดเจน หรือ ขาดหลักฐาน..."
+                  placeholder="e.g. The requested time is unclear or evidence is missing"
                   rows={4}
                   className="w-full p-4 rounded-2xl bg-[var(--bg-inset)] border border-[var(--border)] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-rose-500 resize-none transition-all"
                 />
                 <div className="grid grid-cols-2 gap-4 mt-8">
-                   <button onClick={() => setShowRejectModal(false)} className="h-14 rounded-2xl bg-[var(--bg-inset)] text-[11px] font-black uppercase tracking-widest opacity-60">ยกเลิก</button>
-                   <button onClick={handleConfirmReject} className="h-14 rounded-2xl bg-rose-500 text-white text-[11px] font-black uppercase tracking-widest shadow-lg shadow-rose-500/20 active:scale-95">ยืนยันการปฏิเสธ</button>
+                   <button onClick={() => setShowRejectModal(false)} className="h-14 rounded-2xl bg-[var(--bg-inset)] text-[11px] font-black uppercase tracking-widest opacity-60">Cancel</button>
+                   <button onClick={handleConfirmReject} className="h-14 rounded-2xl bg-rose-500 text-white text-[11px] font-black uppercase tracking-widest shadow-lg shadow-rose-500/20 active:scale-95">Confirm rejection</button>
                 </div>
              </motion.div>
           </div>

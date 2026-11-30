@@ -8,7 +8,7 @@ import {
   Umbrella, Thermometer, CheckCircle2, ShieldAlert, Wallet, Ban
 } from "lucide-react";
 import { normalizePerformanceTier, PERFORMANCE_TIER_CONFIG, PerformanceTier } from "@/lib/profile-tier";
-import { INCOME_CLAIM_TYPE_LIST } from "@/lib/ot-types";
+import { getIncomeClaimTypeMeta, INCOME_CLAIM_TYPE_LIST } from "@/lib/ot-types";
 
 interface ProfileUserData {
   id?: string;
@@ -44,6 +44,7 @@ interface TaskScores {
 }
 
 interface DriverProfileProps {
+  language?: 'th' | 'en';
   user: ProfileUserData;
   isMe?: boolean;
   onEditClick?: () => void;
@@ -82,7 +83,7 @@ const getStatusColor = (user: ProfileUserData) => {
   return diffInMins < 5 ? "bg-emerald-500" : "bg-[var(--text-muted)]/40";
 };
 
-export default function DriverProfile({ user, isMe = false, onEditClick, onClose }: DriverProfileProps) {
+export default function DriverProfile({ user, isMe = false, onEditClick, onClose, language = 'th' }: DriverProfileProps) {
   const [mounted, setMounted] = useState(false);
   const [taskScores, setTaskScores] = useState<TaskScores | null>(null);
   const [loadingScores, setLoadingScores] = useState(false);
@@ -179,11 +180,12 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
     violet: 'bg-violet-400/5'
   };
 
+  const english = language === 'en';
   const tabs = [
-    { id: 'overview', label: 'ภาพรวม', icon: TrendingUp },
-    { id: 'performance', label: 'ผลงาน', icon: Zap },
-    { id: 'attendance', label: 'การลา', icon: Calendar },
-    { id: 'contact', label: 'ติดต่อ', icon: Phone }
+    { id: 'overview', label: english ? 'Overview' : 'ภาพรวม', icon: TrendingUp },
+    { id: 'performance', label: english ? 'Performance' : 'ผลงาน', icon: Zap },
+    { id: 'attendance', label: english ? 'Leave' : 'การลา', icon: Calendar },
+    { id: 'contact', label: english ? 'Contact' : 'ติดต่อ', icon: Phone }
   ];
 
   // Check if user is pending or unassigned (Step 1 & 2)
@@ -204,12 +206,18 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
           
           <div className="space-y-3">
             <h2 className="text-2xl font-black uppercase tracking-tight" style={{ color: 'var(--text-primary)' }}>
-              {isPending ? 'อยู่ระหว่างการยืนยัน' : 'รอยืนยันสาขา'}
+              {isPending
+                ? (english ? 'Pending approval' : 'อยู่ระหว่างการยืนยัน')
+                : (english ? 'Awaiting branch assignment' : 'รอยืนยันสาขา')}
             </h2>
             <p className="text-sm font-medium leading-relaxed" style={{ color: 'var(--text-muted)' }}>
               {isPending 
-                ? 'บัญชีของคุณกำลังรอการตรวจสอบจากหัวหน้างาน เมื่อได้รับอนุมัติแล้ว คุณจะสามารถเข้าใช้งานส่วนต่างๆ ได้ครับ' 
-                : 'บัญชีผ่านการอนุมัติแล้ว! แต่ยังไม่ถูกระบุสาขา กรุณาแจ้งหัวหน้างานให้ระบุสาขาที่สังกัดให้คุณครับ'}
+                ? (english
+                  ? 'This account is waiting for supervisor approval.'
+                  : 'บัญชีของคุณกำลังรอการตรวจสอบจากหัวหน้างาน เมื่อได้รับอนุมัติแล้ว คุณจะสามารถเข้าใช้งานส่วนต่างๆ ได้ครับ')
+                : (english
+                  ? 'The account is approved and awaiting branch assignment.'
+                  : 'บัญชีผ่านการอนุมัติแล้ว! แต่ยังไม่ถูกระบุสาขา กรุณาแจ้งหัวหน้างานให้ระบุสาขาที่สังกัดให้คุณครับ')}
             </p>
           </div>
 
@@ -222,9 +230,9 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                     <span className="text-xs font-black">1</span>
                   </div>
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">Step 1: อนุมัติพนักงาน</p>
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">{english ? 'Step 1: Approve employee' : 'Step 1: อนุมัติพนักงาน'}</p>
                     <p className={`text-xs font-black ${isPending ? 'text-[var(--warning)]' : 'text-[var(--success)]'}`}>
-                      {isPending ? 'กำลังดำเนินการ...' : 'สำเร็จแล้ว'}
+                      {isPending ? (english ? 'In progress' : 'กำลังดำเนินการ...') : (english ? 'Completed' : 'สำเร็จแล้ว')}
                     </p>
                   </div>
                 </div>
@@ -236,9 +244,11 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                     <span className={`text-xs font-black ${!isPending ? 'text-white' : 'text-[var(--text-muted)]'}`}>2</span>
                   </div>
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">Step 2: ระบุสาขา</p>
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">{english ? 'Step 2: Assign a branch' : 'Step 2: ระบุสาขา'}</p>
                     <p className={`text-xs font-black ${!isPending && isUnassigned ? 'text-[var(--warning)]' : !isPending && !isUnassigned ? 'text-[var(--success)]' : 'text-[var(--text-muted)]'}`}>
-                      {!isPending && isUnassigned ? 'รอระบุสาขา...' : !isPending && !isUnassigned ? 'สำเร็จแล้ว' : 'รอดำเนินการ'}
+                      {isPending
+                        ? (english ? 'Pending' : 'รอดำเนินการ')
+                        : (english ? 'Awaiting assignment' : 'รอระบุสาขา...')}
                     </p>
                   </div>
                 </div>
@@ -251,7 +261,7 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
             className="w-full h-14 rounded-2xl bg-[var(--bg-inset)] border border-[var(--border)] font-black uppercase tracking-[0.2em] text-xs transition-transform active:scale-95"
             style={{ color: 'var(--text-primary)' }}
           >
-            ออกหน้าโปรไฟล์
+            {english ? 'Exit profile' : 'ออกหน้าโปรไฟล์'}
           </button>
         )}
         </div>
@@ -376,7 +386,7 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                   <div className="text-3xl font-black tracking-tighter mb-1 text-fuchsia-600">
                     {otSummary?.monthApproved ?? 0}
                   </div>
-                  <p className="text-[10px] font-black text-[var(--text-secondary)] uppercase">รายได้พิเศษเดือนนี้</p>
+                  <p className="text-[10px] font-black text-[var(--text-secondary)] uppercase">{english ? 'Extra income this month' : 'รายได้พิเศษเดือนนี้'}</p>
                 </div>
               </BentoCard>
 
@@ -386,7 +396,7 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                     <Calendar className="w-5 h-5 text-[var(--accent)]" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-black leading-tight">โควตาวันลา</h4>
+                    <h4 className="text-sm font-black leading-tight">{english ? 'Leave balances' : 'โควตาวันลา'}</h4>
                     <p className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest">Leave Availability</p>
                   </div>
                 </div>
@@ -420,9 +430,11 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                       <Wallet className="w-5 h-5 text-fuchsia-600" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[12px] font-black truncate">ประวัติรายได้พิเศษ</p>
+                      <p className="text-[12px] font-black truncate">{english ? 'Extra income history' : 'ประวัติรายได้พิเศษ'}</p>
                       <p className="text-[9px] font-bold text-[var(--text-muted)] uppercase tracking-widest">
-                        {otSummary ? `รออนุมัติ ${otSummary.pending} รายการ` : 'OT / ทำงานวันหยุด / วิ่งรอบพิเศษ / กะดึก'}
+                        {otSummary
+                          ? (english ? `${otSummary.pending} pending` : `รออนุมัติ ${otSummary.pending} รายการ`)
+                          : (english ? 'OT, holiday work, extra trips, and night shifts' : 'OT / ทำงานวันหยุด / วิ่งรอบพิเศษ / กะดึก')}
                       </p>
                     </div>
                     <ChevronRight className="w-4 h-4 text-[var(--text-muted)] opacity-50" />
@@ -448,7 +460,7 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                   <div className="text-5xl font-black tracking-tighter text-emerald-500">{taskScores?.overallPercentage || 0}</div>
                   <div className="text-xl font-black text-emerald-500/40 mb-1.5">%</div>
                   <div className="ml-auto text-right">
-                    <p className="text-[11px] font-bold text-[var(--text-primary)] uppercase leading-tight">{taskScores?.knowledgeLevelTh || 'กำลังประเมิน...'}</p>
+                    <p className="text-[11px] font-bold text-[var(--text-primary)] uppercase leading-tight">{english ? (taskScores?.knowledgeLevel || 'Assessing...') : (taskScores?.knowledgeLevelTh || 'กำลังประเมิน...')}</p>
                     <p className="text-[8px] font-bold text-[var(--text-muted)] uppercase tracking-widest">Knowledge Level</p>
                   </div>
                 </div>
@@ -475,7 +487,7 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-2">
                     <Wallet className="w-4 h-4 text-fuchsia-600" />
-                    <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--text-muted)]">รายได้พิเศษเดือนนี้</h4>
+                    <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--text-muted)]">{english ? 'Extra income this month' : 'รายได้พิเศษเดือนนี้'}</h4>
                   </div>
                   <span className="text-xl font-black text-fuchsia-600">{otSummary?.monthApproved ?? 0}</span>
                 </div>
@@ -487,7 +499,7 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                       <div key={ct.value} className="p-3 rounded-xl border border-[var(--border)]" style={{ background: 'var(--bg-inset)' }}>
                         <div className="flex items-center gap-1.5 mb-1">
                           <Icon className="w-3.5 h-3.5" style={{ color: ct.color }} />
-                          <p className="text-[8px] font-bold text-[var(--text-muted)] uppercase truncate">{ct.label}</p>
+                          <p className="text-[8px] font-bold text-[var(--text-muted)] uppercase truncate">{getIncomeClaimTypeMeta(ct.value, language).label}</p>
                         </div>
                         <p className="text-xl font-black" style={{ color: ct.color }}>{count}</p>
                       </div>
@@ -558,10 +570,10 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                 </div>
                 <div className="grid grid-cols-4 gap-3">
                   {[
-                    { label: 'พักร้อน', val: user.vacationDays, icon: Umbrella, color: 'text-sky-500', bg: 'bg-sky-500/5' },
-                    { label: 'ป่วย', val: user.sickDays, icon: Thermometer, color: 'text-rose-500', bg: 'bg-rose-500/5' },
-                    { label: 'กิจ', val: user.personalDays, icon: Briefcase, color: 'text-indigo-500', bg: 'bg-indigo-500/5' },
-                    { label: 'กิจ (ไม่มีค่าจ้าง)', val: user.unpaidDays, icon: Ban, color: 'text-slate-400', bg: 'bg-slate-400/5' }
+                    { label: english ? 'Annual leave' : 'พักร้อน', val: user.vacationDays, icon: Umbrella, color: 'text-sky-500', bg: 'bg-sky-500/5' },
+                    { label: english ? 'Sick leave' : 'ป่วย', val: user.sickDays, icon: Thermometer, color: 'text-rose-500', bg: 'bg-rose-500/5' },
+                    { label: english ? 'Personal leave' : 'กิจ', val: user.personalDays, icon: Briefcase, color: 'text-indigo-500', bg: 'bg-indigo-500/5' },
+                    { label: english ? 'Unpaid leave' : 'กิจ (ไม่มีค่าจ้าง)', val: user.unpaidDays, icon: Ban, color: 'text-slate-400', bg: 'bg-slate-400/5' }
                   ].map((q) => (
                     <div key={q.label} className={`text-center py-4 rounded-2xl border border-[var(--border)] ${q.bg}`}>
                       <q.icon className={`w-4 h-4 mx-auto mb-2 ${q.color}`} />
@@ -578,7 +590,7 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                 </div>
                 <div>
                   <div className="text-3xl font-black leading-none mb-1">{carWashApprovedCount}</div>
-                  <p className="text-[10px] font-black text-[var(--text-muted)] uppercase">ล้างรถอนุมัติแล้ว</p>
+                  <p className="text-[10px] font-black text-[var(--text-muted)] uppercase">{english ? 'Approved car washes' : 'ล้างรถอนุมัติแล้ว'}</p>
                 </div>
               </BentoCard>
 
@@ -588,7 +600,7 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                 </div>
                 <div>
                   <div className="text-3xl font-black leading-none mb-1">{otSummary?.pending ?? 0}</div>
-                   <p className="text-[10px] font-black text-[var(--text-muted)] uppercase">รายได้พิเศษรออนุมัติ</p>
+                   <p className="text-[10px] font-black text-[var(--text-muted)] uppercase">{english ? 'Pending extra income requests' : 'รายได้พิเศษรออนุมัติ'}</p>
                 </div>
               </BentoCard>
             </div>
@@ -613,7 +625,7 @@ export default function DriverProfile({ user, isMe = false, onEditClick, onClose
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-widest leading-none mb-1.5">Mobile Number</p>
-                      <p className="text-lg font-black">{user.phone || 'ไม่ระบุ'}</p>
+                      <p className="text-lg font-black">{user.phone || (english ? 'Not provided' : 'ไม่ระบุ')}</p>
                     </div>
                     <div className="hidden group-hover:block px-2 py-1 rounded-md bg-emerald-500 text-white text-[8px] font-black uppercase">Call Now</div>
                   </a>

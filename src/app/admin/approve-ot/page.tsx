@@ -73,7 +73,7 @@ export default function AdminApproveOtPage() {
   const handleNewOt = useCallback((data: { userName?: string }) => {
     setNewRequestAlert(true);
     fetchPending();
-    showToast('notification', `คำขอรายได้พิเศษใหม่จาก ${data?.userName || 'พนักงาน'}`);
+    showToast('notification', `New extra income request from ${data?.userName || 'Employee'}`);
     const audio = new Audio('/notification.mp3');
     audio.play().catch(() => {});
     setTimeout(() => setNewRequestAlert(false), 5000);
@@ -149,7 +149,7 @@ export default function AdminApproveOtPage() {
 
   const handleApproveAll = async () => {
     if (!user || requests.length === 0) return;
-    if (!window.confirm(`ยืนยันอนุมัติทั้งหมด ${requests.length} รายการ?`)) {
+    if (!window.confirm(`Approve all ${requests.length} requests?`)) {
       return;
     }
 
@@ -164,11 +164,11 @@ export default function AdminApproveOtPage() {
       const data = await response.json();
       if (data.success) {
         setRequests((previous) => previous.filter((request) => !data.approvedIds.includes(request._id)));
-        showToast('success', `อนุมัติแล้ว ${data.approvedIds.length} รายการ`);
+        showToast('success', `Approved ${data.approvedIds.length} requests`);
       }
     } catch (err) {
       console.error(err);
-      showToast('error', 'ไม่สามารถอนุมัติทั้งหมดได้');
+      showToast('error', 'Unable to approve all requests');
     } finally {
       setBatchLoading(false);
     }
@@ -192,17 +192,17 @@ export default function AdminApproveOtPage() {
             style={{ background: 'var(--success)', color: 'white' }}
           >
             <Bell className="w-4 h-4" />
-            <span className="text-fluid-sm font-semibold">มีคำขอรายได้พิเศษใหม่!</span>
+            <span className="text-fluid-sm font-semibold">New extra income request</span>
           </motion.div>
         )}
       </AnimatePresence>
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
         <PageHeader
-          title="อนุมัติรายได้พิเศษ"
+          title="Extra income approvals"
           backHref="/admin/home"
           rightContent={
-            <span className="badge badge-accent">{requests.length} รายการ</span>
+            <span className="badge badge-accent">{requests.length} requests</span>
           }
         />
 
@@ -227,7 +227,7 @@ export default function AdminApproveOtPage() {
                 ) : (
                   <>
                     <CheckCheck className="w-4 h-4" />
-                    อนุมัติทั้งหมด ({requests.length})
+                    Approve all ({requests.length})
                   </>
                 )}
               </button>
@@ -239,15 +239,15 @@ export default function AdminApproveOtPage() {
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
                 <AdminEmptyState
                   icon={Inbox}
-                  message="ไม่มีรายการรออนุมัติ"
-                  note="จะแจ้งเตือนเมื่อมีคำขอใหม่"
+                  message="No requests pending approval"
+                  note="You will be notified when a new request arrives"
                 />
               </motion.div>
             ) : (
               <div className="space-y-3">
                 <AnimatePresence>
                   {requests.map((request, index) => (
-                    <OtApproveRequestCard
+                    <OtApproveRequestCard language="en"
                       key={request._id}
                       request={request}
                       index={index}
@@ -270,7 +270,7 @@ export default function AdminApproveOtPage() {
             onClose={closeRejectModal}
             contentClassName="card-neo w-full sm:max-w-sm rounded-t-[var(--radius-xl)] sm:rounded-[var(--radius-xl)] p-4"
           >
-            <AdminRejectReasonForm
+            <AdminRejectReasonForm language="en"
               rejectReason={rejectReason}
               isSubmitting={actionLoading === rejectingId}
               onRejectReasonChange={setRejectReason}
@@ -281,7 +281,7 @@ export default function AdminApproveOtPage() {
         )}
       </AnimatePresence>
 
-      <ProfileModal user={profileUser} open={showProfile} onClose={closeProfile} />
+      <ProfileModal language="en" user={profileUser} open={showProfile} onClose={closeProfile} />
       <BottomNav role={role} />
     </div>
   );

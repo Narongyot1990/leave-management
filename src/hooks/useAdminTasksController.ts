@@ -261,12 +261,12 @@ export function useAdminTasksController({
     setError("");
 
     if (!title.trim()) {
-      setError("กรุณากรอกชื่อ Task");
+      setError("Enter a task title.");
       return;
     }
 
     if (questions.some(q => !q.question.trim() || q.options.some(o => !o.trim()) || q.correctIndex === -1)) {
-      setError("กรุณากรอกคำถามและตัวเลือกให้ครบ");
+      setError("Complete every question and answer option.");
       return;
     }
 
@@ -290,11 +290,11 @@ export function useAdminTasksController({
         setTasks(prev => [data.tasks![0], ...prev]);
         return true;
       } else {
-        setError(data.error || "เกิดข้อผิดพลาด");
+        setError(data.error || "Something went wrong");
         return false;
       }
     } catch {
-      setError("เกิดข้อผิดพลาด");
+      setError("Something went wrong");
       return false;
     } finally {
       setCreating(false);
@@ -311,7 +311,7 @@ export function useAdminTasksController({
   ]);
 
   const handleDelete = useCallback(async (taskId: string) => {
-    if (!confirm("เธ•เนเธญเธเธเธฒเธฃเธฅเธ Task เธเธตเน?")) return;
+    if (!confirm("Delete this task?")) return;
     try {
       const response = await fetch(`/api/tasks/${taskId}`, { method: "DELETE" });
       const data = (await response.json()) as TaskResponse;

@@ -30,11 +30,8 @@ interface Props {
   onClose: () => void;
 }
 
-const DAYS_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
-const MONTHS_TH = [
-  'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
-  'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.',
-];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function toDateStr(y: number, m: number, d: number) {
   return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -139,14 +136,14 @@ export default function AssignShiftModal({ open, onClose }: Props) {
       const data = await res.json();
       if (data.success) {
         setSaved(true);
-        showToast('success', 'บันทึกตารางงานเรียบร้อยแล้ว');
+        showToast('success', 'Shift schedule saved');
         setTimeout(() => setSaved(false), 2000);
       } else {
-        showToast('error', data.error || 'ไม่สามารถบันทึกได้');
+        showToast('error', data.error || 'Unable to save changes');
       }
     } catch (err) {
       console.error(err);
-      showToast('error', 'ระบบขัดข้อง');
+      showToast('error', 'Something went wrong');
     } finally {
       setSaving(false);
     }
@@ -190,7 +187,7 @@ export default function AssignShiftModal({ open, onClose }: Props) {
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {/* User selector */}
               <div>
-                <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1.5">พนักงาน</label>
+                <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1.5">Employee</label>
                 <div className="relative">
                   <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)] opacity-40" />
                   <select
@@ -198,7 +195,7 @@ export default function AssignShiftModal({ open, onClose }: Props) {
                     onChange={e => setSelectedUserId(e.target.value)}
                     className="w-full h-10 rounded-xl bg-[var(--bg-inset)] border border-[var(--border)] pl-9 pr-3 text-[12px] font-bold focus:border-emerald-500 outline-none appearance-none"
                   >
-                    <option value="">— เลือกพนักงาน —</option>
+                    <option value="">— Select an employee —</option>
                     {users.map(u => (
                       <option key={u._id} value={u._id}>
                         {u.name || u.lineDisplayName} {u.role ? `(${u.role})` : ''}
@@ -210,9 +207,9 @@ export default function AssignShiftModal({ open, onClose }: Props) {
 
               {/* Shift Template Buttons */}
               <div>
-                <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1.5">เลือก Shift Template (active แล้วคลิกวันในปฏิทิน)</label>
+                <label className="text-[8px] font-black uppercase tracking-widest opacity-40 block mb-1.5">Select a shift template, then click the dates on the calendar</label>
                 {shifts.length === 0 ? (
-                  <p className="text-[10px] opacity-30 italic">ยังไม่มี Template — สร้างที่ปุ่ม &quot;Create Template Shift&quot; ก่อน</p>
+                  <p className="text-[10px] opacity-30 italic">Create a shift template before assigning shifts.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {shifts.map(s => {
@@ -243,7 +240,7 @@ export default function AssignShiftModal({ open, onClose }: Props) {
                   <button onClick={prevMonth} className="w-7 h-7 rounded-lg bg-[var(--bg-inset)] flex items-center justify-center hover:bg-[var(--border)] transition-colors">
                     <ChevronLeft className="w-4 h-4 text-[var(--text-muted)]" />
                   </button>
-                  <span className="text-[12px] font-black">{MONTHS_TH[month]} {year + 543}</span>
+                  <span className="text-[12px] font-black">{MONTHS[month]} {year}</span>
                   <button onClick={nextMonth} className="w-7 h-7 rounded-lg bg-[var(--bg-inset)] flex items-center justify-center hover:bg-[var(--border)] transition-colors">
                     <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
                   </button>
@@ -251,7 +248,7 @@ export default function AssignShiftModal({ open, onClose }: Props) {
 
                 {/* Day headers */}
                 <div className="grid grid-cols-7 mb-1">
-                  {DAYS_TH.map((d, i) => (
+                  {WEEKDAYS.map((d, i) => (
                     <div key={d} className={`text-center text-[8px] font-black uppercase pb-1 ${i === 0 ? 'text-rose-500/60' : i === 6 ? 'text-blue-500/60' : 'opacity-30'}`}>
                       {d}
                     </div>
@@ -314,7 +311,7 @@ export default function AssignShiftModal({ open, onClose }: Props) {
                       <div key={s._id} className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[9px] font-black"
                         style={{ background: s.color + '20', color: s.color }}>
                         <span className="w-1.5 h-1.5 rounded-full" style={{ background: s.color }} />
-                        {s.name}: {count} วัน
+                        {s.name}: {count} days
                       </div>
                     );
                   })}
@@ -325,7 +322,7 @@ export default function AssignShiftModal({ open, onClose }: Props) {
             {/* Footer */}
             <div className="px-4 py-3 border-t border-[var(--border)] flex gap-3 shrink-0">
               <button onClick={onClose} className="flex-1 h-10 rounded-xl border border-[var(--border)] text-[11px] font-black text-[var(--text-muted)] hover:bg-[var(--bg-inset)] transition-colors">
-                ปิด
+                Close
               </button>
               <button
                 onClick={handleSave}
@@ -333,7 +330,7 @@ export default function AssignShiftModal({ open, onClose }: Props) {
                 className="flex-1 h-10 rounded-xl bg-emerald-500 text-white text-[11px] font-black flex items-center justify-center gap-2 hover:bg-emerald-600 transition-colors disabled:opacity-40"
               >
                 <Save className="w-4 h-4" />
-                {saved ? 'บันทึกแล้ว ✓' : saving ? 'กำลังบันทึก...' : 'บันทึก'}
+                {saved ? 'Saved ✓' : saving ? 'Saving...' : 'Save'}
               </button>
             </div>
           </motion.div>

@@ -5,7 +5,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import 'dayjs/locale/th';
 import {
   Heart,
   MessageCircle,
@@ -17,16 +16,15 @@ import {
   Hash,
 } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
-import { formatDateThai } from '@/lib/date-utils';
+import { formatDate } from '@/lib/date-utils';
 
 dayjs.extend(relativeTime);
-dayjs.locale('th');
 
 const activityTypeLabels: Record<string, string> = {
-  'car-wash': 'ล้างรถ',
-  'maintenance': 'ซ่อมบำรุง',
-  'inspection': 'ตรวจสภาพ',
-  'refuel': 'เติมน้ำมัน',
+  'car-wash': 'Car wash',
+  'maintenance': 'Maintenance',
+  'inspection': 'Inspection',
+  'refuel': 'Refueling',
 };
 
 function getImageUrl(url: string) {
@@ -197,10 +195,10 @@ export default function AdminCarWashActivityCard({
             {getDisplayName(activity.userId)}
           </p>
           <p className="text-fluid-xs" style={{ color: 'var(--text-secondary)' }}>
-            {formatDateThai(activity.activityDate)} | {activity.activityTime} น.
+            {formatDate(activity.activityDate, 'en')} | {activity.activityTime}
           </p>
           <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-            โพสต์เมื่อ {dayjs(activity.createdAt).fromNow()}
+            Posted {dayjs(activity.createdAt).locale('en').fromNow()}
           </p>
         </div>
 
@@ -241,7 +239,7 @@ export default function AdminCarWashActivityCard({
                   style={{ color: activity.marked ? 'var(--warning)' : 'var(--success)' }}
                 >
                   <Flag className="w-3.5 h-3.5" />
-                  {activity.marked ? 'ยกเลิก Approve' : 'Approve (Flag)'}
+                  {activity.marked ? 'Remove approval flag' : 'Flag as approved'}
                 </button>
                 <button
                   onClick={() => onOpenEdit(activity)}
@@ -249,7 +247,7 @@ export default function AdminCarWashActivityCard({
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   <Pencil className="w-3.5 h-3.5" />
-                  แก้ไข
+                  Edit
                 </button>
                 <button
                   onClick={() => onDelete(activity._id)}
@@ -257,7 +255,7 @@ export default function AdminCarWashActivityCard({
                   style={{ color: 'var(--danger)' }}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  ลบ
+                  Delete
                 </button>
               </motion.div>
             )}
@@ -286,7 +284,7 @@ export default function AdminCarWashActivityCard({
               </button>
             )}
           </span>
-          <span>{activity.comments.length > 0 && `${activity.comments.length} ความคิดเห็น`}</span>
+          <span>{activity.comments.length > 0 && `${activity.comments.length} comments`}</span>
         </div>
       )}
 
@@ -297,7 +295,7 @@ export default function AdminCarWashActivityCard({
           style={{ color: isLiked ? 'var(--danger)' : 'var(--text-muted)' }}
         >
           <Heart className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
-          ถูกใจ
+          Like
         </button>
         <button
           onClick={() => onToggleComments(activity._id)}
@@ -305,7 +303,7 @@ export default function AdminCarWashActivityCard({
           style={{ color: isCommentOpen ? 'var(--accent)' : 'var(--text-muted)' }}
         >
           <MessageCircle className="w-4 h-4" />
-          แสดงความคิดเห็น
+          Comment
         </button>
         <button
           onClick={() => onMark(activity._id)}
@@ -340,14 +338,14 @@ export default function AdminCarWashActivityCard({
                       </div>
                       <div className="flex items-center gap-3 mt-0.5 px-1">
                         <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                          {dayjs(comment.createdAt).fromNow()}
+                          {dayjs(comment.createdAt).locale('en').fromNow()}
                         </span>
                         <button
                           onClick={() => onDeleteComment(activity._id, comment._id)}
                           className="text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
                           style={{ color: 'var(--danger)' }}
                         >
-                          ลบ
+                          Delete
                         </button>
                       </div>
                     </div>
@@ -365,7 +363,7 @@ export default function AdminCarWashActivityCard({
                   value={commentText}
                   onChange={(event) => onCommentTextChange(event.target.value)}
                   onKeyDown={(event) => { if (event.key === 'Enter') onCommentSubmit(activity._id); }}
-                  placeholder="เขียนความคิดเห็น..."
+                  placeholder="Write a comment..."
                   className="input flex-1 py-2 text-fluid-xs"
                 />
                 <button

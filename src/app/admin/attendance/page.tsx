@@ -259,14 +259,14 @@ function AttendanceMonitorContent() {
       
       let label = "";
       if (zoomLevel === 'month' || zoomLevel === 'week') {
-        label = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+        label = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
       } else {
         label = d.getHours().toString().padStart(2, '0') + ":00";
       }
 
       markers.push({
         label,
-        subLabel: (isDayStart && zoomLevel !== 'month') ? d.toLocaleDateString('th-TH', { weekday: 'short' }) : undefined,
+        subLabel: (isDayStart && zoomLevel !== 'month') ? d.toLocaleDateString('en-GB', { weekday: 'short' }) : undefined,
         left: i * pxPerMinute,
         key: `m-${i}`,
         isDayStart,
@@ -287,7 +287,7 @@ function AttendanceMonitorContent() {
   const dateRangeLabel = useMemo(() => {
     const end = new Date(refDate);
     end.setDate(end.getDate() + totalDays - 1);
-    return `${refDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })} - ${end.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    return `${refDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} - ${end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
   }, [refDate, totalDays]);
 
   const isZoomMin = zoomValue === TIMELINE_CONFIG.ZOOM.MIN;
