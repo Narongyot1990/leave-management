@@ -57,8 +57,17 @@ export const LEAVE_TYPES: Record<string, LeaveTypeMeta> = {
 
 export const LEAVE_TYPE_LIST = Object.values(LEAVE_TYPES);
 
-export function getLeaveTypeMeta(leaveType: string): LeaveTypeMeta {
-  return LEAVE_TYPES[leaveType] ?? {
+const ENGLISH_LEAVE_LABELS: Record<string, string> = {
+  vacation: 'Annual leave',
+  sick: 'Sick leave',
+  personal: 'Personal leave',
+  unpaid: 'Unpaid leave',
+};
+
+export function getLeaveTypeMeta(leaveType: string, language: 'th' | 'en' = 'th'): LeaveTypeMeta {
+  const meta = LEAVE_TYPES[leaveType];
+  if (meta) return language === 'en' ? { ...meta, label: ENGLISH_LEAVE_LABELS[leaveType] ?? meta.label } : meta;
+  return {
     value: leaveType,
     label: leaveType,
     icon: FileText,
@@ -97,7 +106,16 @@ export const RECORD_TYPE_LABELS: Record<string, string> = Object.fromEntries(
   RECORD_TYPES.map((r) => [r.value, r.label])
 );
 
-export function getRecordTypeLabel(recordType: string): string {
+const ENGLISH_RECORD_LABELS: Record<string, string> = {
+  ...ENGLISH_LEAVE_LABELS,
+  absent: 'Absence',
+  late: 'Late arrival',
+  accident: 'Accident',
+  damage: 'Cargo damage',
+};
+
+export function getRecordTypeLabel(recordType: string, language: 'th' | 'en' = 'th'): string {
+  if (language === 'en') return ENGLISH_RECORD_LABELS[recordType] ?? recordType;
   return RECORD_TYPE_LABELS[recordType] ?? recordType;
 }
 
@@ -117,6 +135,14 @@ export const STATUS_BADGES: Record<string, StatusBadgeMeta> = {
   cancelled: { cls: 'badge-info', label: 'ยกเลิก' },
 };
 
-export function getStatusBadge(status: string): StatusBadgeMeta {
-  return STATUS_BADGES[status] ?? { cls: 'badge-info', label: status };
+const ENGLISH_STATUS_LABELS: Record<string, string> = {
+  pending: 'Pending approval',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  cancelled: 'Cancelled',
+};
+
+export function getStatusBadge(status: string, language: 'th' | 'en' = 'th'): StatusBadgeMeta {
+  const badge = STATUS_BADGES[status] ?? { cls: 'badge-info', label: status };
+  return language === 'en' ? { ...badge, label: ENGLISH_STATUS_LABELS[status] ?? badge.label } : badge;
 }

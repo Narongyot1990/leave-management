@@ -91,7 +91,7 @@ export default function AdminCarWashPage() {
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
         <PageHeader
-          title="Moments กิจกรรม"
+          title="Moments"
           backHref="/admin/home"
           rightContent={
             <AdminCarWashFilterToggleButton
@@ -136,7 +136,7 @@ export default function AdminCarWashPage() {
             ) : activities.length === 0 ? (
               <div className="card p-12 text-center">
                 <Car className="w-10 h-10 mx-auto mb-3" style={{ color: 'var(--text-muted)' }} />
-                <p className="text-fluid-sm font-medium" style={{ color: 'var(--text-muted)' }}>ไม่มีกิจกรรม</p>
+                <p className="text-fluid-sm font-medium" style={{ color: 'var(--text-muted)' }}>No activities found</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -197,8 +197,8 @@ export default function AdminCarWashPage() {
         onSelectIndex={setGalleryIndex}
       />
 
-      <LikesPopup likes={likesPopupData} open={showLikesPopup} onClose={closeLikesPopup} />
-      <ProfileModal user={profileUser} open={showProfile} onClose={closeProfile} />
+      <LikesPopup language="en" likes={likesPopupData} open={showLikesPopup} onClose={closeLikesPopup} />
+      <ProfileModal language="en" user={profileUser} open={showProfile} onClose={closeProfile} />
       <BottomNav role="admin" />
     </div>
   );

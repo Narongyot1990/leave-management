@@ -22,7 +22,6 @@ interface MenuCardProps {
   icon: React.ElementType;
   href: string;
   color: string;
-  desc: string;
   horizontal?: boolean;
   badge?: number;
 }
@@ -84,7 +83,7 @@ export default function AdminHomePage() {
   ], !!user);
 
   const handleLogout = async () => {
-    if (!confirm('ต้องการออกจากระบบ?')) return;
+    if (!confirm('Log out?')) return;
     const path = await performLogout('admin');
     router.push(path);
   };
@@ -92,11 +91,11 @@ export default function AdminHomePage() {
   if (!user) return null;
 
   const stats = [
-    { val: branchesLoading ? '-' : branches.length, label: 'สาขา', color: 'var(--info)' },
+    { val: branchesLoading ? '-' : branches.length, label: 'Branches', color: 'var(--info)' },
     { val: counts.totalLeaders, label: 'Leaders', color: 'var(--success)' },
-    { val: counts.pendingLeaves, label: 'ขอลา', color: 'var(--accent)' },
-    { val: counts.pendingDrivers, label: 'รออนุมัติ', color: 'var(--warning)' },
-    { val: counts.pendingCorrections || 0, label: 'แก้เวลา', color: 'var(--amber-500)' },
+    { val: counts.pendingLeaves, label: 'Leave requests', color: 'var(--accent)' },
+    { val: counts.pendingDrivers, label: 'Pending approval', color: 'var(--warning)' },
+    { val: counts.pendingCorrections || 0, label: 'Time corrections', color: 'var(--amber-500)' },
   ];
 
   return (
@@ -121,14 +120,14 @@ export default function AdminHomePage() {
               <button
                 onClick={() => router.push('/admin/settings')}
                 className="w-8 h-8 rounded-lg flex items-center justify-center border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:bg-[var(--bg-inset)] transition-colors"
-                title="โปรไฟล์"
+                title="Profile"
               >
                 <User className="w-4 h-4" />
               </button>
               <button 
                 onClick={handleLogout}
                 className="w-8 h-8 rounded-lg flex items-center justify-center border border-[var(--border)] bg-[var(--bg-surface)] text-rose-500 hover:bg-rose-500/5 transition-colors"
-                title="ออกจากระบบ"
+                title="Log out"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -140,7 +139,7 @@ export default function AdminHomePage() {
           <div className="max-w-2xl mx-auto space-y-4">
 
             {/* Stats: 5 items in 1 row - Compact */}
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid grid-cols-5 gap-1.5">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
               {stats.map((s) => (
                 <div key={s.label} className="card p-1.5 text-center border-b-2 bg-[var(--bg-surface)]" style={{ borderBottomColor: s.color }}>
                   <p className="text-base font-black leading-none" style={{ color: s.color }}>{s.val}</p>
@@ -181,13 +180,13 @@ export default function AdminHomePage() {
                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   <h3 className="text-[10px] font-black uppercase tracking-widest opacity-30">Operations</h3>
                 </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  <MenuCard label="อนุมัติลา" icon={CheckSquare} href="/admin/approve" color="var(--success)" desc="Leaves" />
-                  <MenuCard label="อนุมัติรายได้พิเศษ" icon={Timer} href="/admin/approve-ot" color="var(--success)" desc="Extra Income" badge={counts.pendingOt} />
-                  <MenuCard label="แก้เวลา" icon={MessageSquare} href="/admin/attendance/corrections" color="var(--amber-500)" desc="Correction" badge={counts.pendingCorrections} />
-                  <MenuCard label="ประวัติ" icon={Clock} href="/admin/history" color="var(--text-muted)" desc="History" />
-                  <MenuCard label="พนักงาน" icon={Users} href="/admin/drivers" color="var(--accent)" desc="Drivers" />
-                  <MenuCard label="มอบหมายงาน" icon={ClipboardCheck} href="/admin/tasks" color="var(--info)" desc="Tasks" />
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                  <MenuCard label="Leave approvals" icon={CheckSquare} href="/admin/approve" color="var(--success)" />
+                  <MenuCard label="Extra income approvals" icon={Timer} href="/admin/approve-ot" color="var(--success)" badge={counts.pendingOt} />
+                  <MenuCard label="Time corrections" icon={MessageSquare} href="/admin/attendance/corrections" color="var(--amber-500)" badge={counts.pendingCorrections} />
+                  <MenuCard label="History" icon={Clock} href="/admin/history" color="var(--text-muted)" />
+                  <MenuCard label="Staff" icon={Users} href="/admin/drivers" color="var(--accent)" />
+                  <MenuCard label="Task assignment" icon={ClipboardCheck} href="/admin/tasks" color="var(--info)" />
                 </div>
               </div>
 
@@ -198,9 +197,9 @@ export default function AdminHomePage() {
                   <h3 className="text-[10px] font-black uppercase tracking-widest opacity-30">Infrastructure</h3>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                  <MenuCard label="วิเคราะห์" icon={CalendarDays} href="/dashboard" color="var(--warning)" desc="Analytics" />
-                  <MenuCard label="สาขา" icon={MapPin} href="/admin/branches" color="var(--info)" desc="Branches" />
-                  <MenuCard label="ตั้งค่า" icon={User} href="/admin/settings" color="var(--text-muted)" desc="Settings" />
+                  <MenuCard label="Analytics" icon={CalendarDays} href="/dashboard" color="var(--warning)" />
+                  <MenuCard label="Branches" icon={MapPin} href="/admin/branches" color="var(--info)" />
+                  <MenuCard label="Settings" icon={User} href="/admin/settings" color="var(--text-muted)" />
                 </div>
               </div>
             </div>
@@ -216,7 +215,7 @@ export default function AdminHomePage() {
   );
 }
 
-function MenuCard({ label, icon: Icon, href, color, desc, horizontal, badge = 0 }: MenuCardProps) {
+function MenuCard({ label, icon: Icon, href, color, horizontal, badge = 0 }: MenuCardProps) {
   const router = useRouter();
   return (
     <motion.button
@@ -234,7 +233,6 @@ function MenuCard({ label, icon: Icon, href, color, desc, horizontal, badge = 0 
       </div>
       <div className={horizontal ? 'text-left' : 'text-center'}>
         <p className="text-[10px] font-black tracking-tighter leading-none" style={{ color: 'var(--text-primary)' }}>{label}</p>
-        <p className="text-[7px] font-bold opacity-30 uppercase tracking-tighter mt-1">{desc}</p>
       </div>
     </motion.button>
   );

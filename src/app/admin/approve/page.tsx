@@ -77,7 +77,7 @@ export default function AdminApprovePage() {
   const handleNewLeave = useCallback((data: { userName?: string }) => {
     setNewRequestAlert(true);
     fetchPending();
-    showToast('notification', `คำขอลาใหม่จาก ${data?.userName || 'พนักงาน'}`);
+    showToast('notification', `New leave request from ${data?.userName || 'Employee'}`);
     const audio = new Audio('/notification.mp3');
     audio.play().catch(() => {});
     setTimeout(() => setNewRequestAlert(false), 5000);
@@ -187,17 +187,17 @@ export default function AdminApprovePage() {
             style={{ background: 'var(--success)', color: 'white' }}
           >
             <Bell className="w-4 h-4" />
-            <span className="text-fluid-sm font-semibold">มีคำขอลาใหม่!</span>
+            <span className="text-fluid-sm font-semibold">New leave request</span>
           </motion.div>
         )}
       </AnimatePresence>
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
         <PageHeader
-          title="อนุมัติการลา"
+          title="Leave approvals"
           backHref="/admin/home"
           rightContent={
-            <span className="badge badge-accent">{requests.length} รายการ</span>
+            <span className="badge badge-accent">{requests.length} requests</span>
           }
         />
 
@@ -216,8 +216,8 @@ export default function AdminApprovePage() {
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
                 <AdminEmptyState
                   icon={Inbox}
-                  message="ไม่มีรายการรออนุมัติ"
-                  note="จะแจ้งเตือนเมื่อมีคำขอใหม่"
+                  message="No requests pending approval"
+                  note="You will be notified when a new request arrives"
                 />
               </motion.div>
             ) : (
@@ -248,7 +248,7 @@ export default function AdminApprovePage() {
             onClose={closeRejectModal}
             contentClassName="card-neo w-full sm:max-w-sm rounded-t-[var(--radius-xl)] sm:rounded-[var(--radius-xl)] p-4"
           >
-            <AdminRejectReasonForm
+            <AdminRejectReasonForm language="en"
               rejectReason={rejectReason}
               isSubmitting={actionLoading === rejectingId}
               onRejectReasonChange={setRejectReason}
@@ -259,7 +259,7 @@ export default function AdminApprovePage() {
         )}
       </AnimatePresence>
 
-      <ProfileModal user={profileUser} open={showProfile} onClose={closeProfile} />
+      <ProfileModal language="en" user={profileUser} open={showProfile} onClose={closeProfile} />
       <BottomNav role={role} />
     </div>
   );

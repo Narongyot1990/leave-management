@@ -23,6 +23,7 @@ interface ProfileUserData {
 }
 
 interface LeaderProfileProps {
+  language?: 'th' | 'en';
   user: ProfileUserData;
   isMe?: boolean;
   onEditClick?: () => void;
@@ -41,7 +42,7 @@ const BentoCard = ({ children, className = "", delay = 0, onClick }: { children:
   </motion.div>
 );
 
-export default function LeaderProfile({ user, isMe = false, onEditClick, onClose }: LeaderProfileProps) {
+export default function LeaderProfile({ user, isMe = false, onEditClick, onClose, language = 'th' }: LeaderProfileProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'access' | 'contact'>('overview');
 
   const displayName = user.name && user.surname 
@@ -51,9 +52,9 @@ export default function LeaderProfile({ user, isMe = false, onEditClick, onClose
   const isAdmin = user.role === 'admin';
 
   const tabs = [
-    { id: 'overview', label: 'ภาพรวม', icon: TrendingUp },
-    { id: 'access', label: 'สิทธิ์การใช้งาน', icon: Shield },
-    { id: 'contact', label: 'ข้อมูลติดต่อ', icon: Phone }
+    { id: 'overview', label: language === 'en' ? 'Overview' : 'ภาพรวม', icon: TrendingUp },
+    { id: 'access', label: language === 'en' ? 'Permissions' : 'สิทธิ์การใช้งาน', icon: Shield },
+    { id: 'contact', label: language === 'en' ? 'Contact' : 'ข้อมูลติดต่อ', icon: Phone }
   ];
 
   return (
@@ -211,7 +212,7 @@ export default function LeaderProfile({ user, isMe = false, onEditClick, onClose
                      </div>
                      <div>
                         <p className="text-[8px] font-black text-[var(--text-muted)] uppercase tracking-widest leading-none mb-1">Phone</p>
-                        <p className="text-sm font-black">{user.phone || 'ไม่ระบุ'}</p>
+                        <p className="text-sm font-black">{user.phone || (language === 'en' ? 'Not provided' : 'ไม่ระบุ')}</p>
                      </div>
                   </div>
                </div>

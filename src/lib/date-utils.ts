@@ -7,7 +7,11 @@ export function getBangkokTime(): Date {
 }
 
 export function formatDateThai(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('th-TH', {
+  return formatDate(dateStr, 'th');
+}
+
+export function formatDate(dateStr: string, language: 'th' | 'en'): string {
+  return new Date(dateStr).toLocaleDateString(language === 'en' ? 'en-GB' : 'th-TH', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -27,8 +31,8 @@ export function getLeaveDays(startDate: string, endDate: string): number {
   return Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
 }
 
-export function formatRelativeTime(dateStr?: string): string {
-  if (!dateStr) return 'ไม่เคยออนไลน์';
+export function formatRelativeTime(dateStr?: string, language: 'th' | 'en' = 'th'): string {
+  if (!dateStr) return language === 'en' ? 'Never online' : 'ไม่เคยออนไลน์';
   const date = new Date(dateStr);
   const now = getBangkokTime();
   const diffMs = now.getTime() - date.getTime();
@@ -37,6 +41,17 @@ export function formatRelativeTime(dateStr?: string): string {
   const diffDays = Math.floor(diffHours / 24);
   const diffWeeks = Math.floor(diffDays / 7);
   const diffMonths = Math.floor(diffDays / 30);
+
+  if (language === 'en') {
+    const relativeTime = new Intl.RelativeTimeFormat('en');
+    if (diffMins < 1) return 'Online now';
+    if (diffMins < 60) return relativeTime.format(-diffMins, 'minute');
+    if (diffHours < 24) return relativeTime.format(-diffHours, 'hour');
+    if (diffDays < 7) return relativeTime.format(-diffDays, 'day');
+    if (diffWeeks < 4) return relativeTime.format(-diffWeeks, 'week');
+    if (diffMonths > 0) return relativeTime.format(-diffMonths, 'month');
+    return formatDate(dateStr, 'en');
+  }
 
   if (diffMins < 1) return 'ออนไลน์ตอนนี้';
   if (diffMins < 60) return `${diffMins} นาทีที่แล้ว`;

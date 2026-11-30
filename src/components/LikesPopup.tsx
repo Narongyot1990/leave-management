@@ -14,6 +14,7 @@ interface LikeUser {
 }
 
 interface LikesPopupProps {
+  language?: 'th' | 'en';
   likes: LikeUser[];
   open: boolean;
   onClose: () => void;
@@ -24,7 +25,7 @@ function getDisplayName(u: LikeUser) {
   return u.lineDisplayName || 'Unknown';
 }
 
-export default function LikesPopup({ likes, open, onClose }: LikesPopupProps) {
+export default function LikesPopup({ likes, open, onClose, language = 'th' }: LikesPopupProps) {
   return (
     <AnimatePresence>
       {open && (
@@ -58,7 +59,7 @@ export default function LikesPopup({ likes, open, onClose }: LikesPopupProps) {
                   <Heart className="w-5 h-5 fill-current" style={{ color: 'var(--danger)' }} />
                 </motion.div>
                 <h3 className="text-fluid-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                  ถูกใจ
+                  {language === 'en' ? 'Likes' : 'ถูกใจ'}
                 </h3>
                 <span
                   className="px-2 py-0.5 rounded-full text-fluid-xs font-semibold"
@@ -85,7 +86,7 @@ export default function LikesPopup({ likes, open, onClose }: LikesPopupProps) {
                 <div className="py-8 text-center">
                   <Heart className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--text-muted)' }} />
                   <p className="text-fluid-sm" style={{ color: 'var(--text-muted)' }}>
-                    ยังไม่มีคนกดถูกใจ
+                    {language === 'en' ? 'No likes yet' : 'ยังไม่มีคนกดถูกใจ'}
                   </p>
                 </div>
               ) : (

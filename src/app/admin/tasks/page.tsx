@@ -71,8 +71,8 @@ export default function AdminTasksPage() {
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
         <PageHeader 
-          title="จัดการ Tasks" 
-          subtitle="สร้างและติดตามแบบทดสอบสำหรับพนักงาน" 
+          title="Task management"
+          subtitle="Create quizzes and track submissions"
           backHref="/admin/home"
           rightContent={
             <button
@@ -81,7 +81,7 @@ export default function AdminTasksPage() {
               style={{ background: 'var(--accent)', color: '#fff' }}
             >
               <Plus className="w-3.5 h-3.5" />
-              สร้าง Task
+              Create task
             </button>
           }
         />
@@ -102,10 +102,10 @@ export default function AdminTasksPage() {
             ) : tasks.length === 0 ? (
               <AdminEmptyState
                 icon={ClipboardCheck}
-                message="ยังไม่มี Task"
+                message="No tasks yet"
                 action={
                   <button onClick={openCreateModal} className="btn btn-primary text-fluid-xs">
-                    สร้าง Task แรก
+                    Create your first task
                   </button>
                 }
               />

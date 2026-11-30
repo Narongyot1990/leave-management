@@ -8,12 +8,13 @@ import ImageViewerModal from '@/components/ImageViewerModal';
 import OtMonthlyView, { type OtMonthlyRecord } from '@/components/OtMonthlyView';
 
 interface OtPersonHistoryModalProps {
+  language?: 'th' | 'en';
   userId: string | null;
   displayName?: string;
   onClose: () => void;
 }
 
-export default function OtPersonHistoryModal({ userId, displayName, onClose }: OtPersonHistoryModalProps) {
+export default function OtPersonHistoryModal({ userId, displayName, onClose, language = 'th' }: OtPersonHistoryModalProps) {
   const [records, setRecords] = useState<OtMonthlyRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [viewingPhotoUrl, setViewingPhotoUrl] = useState<string | null>(null);
@@ -54,18 +55,18 @@ export default function OtPersonHistoryModal({ userId, displayName, onClose }: O
           >
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-fluid-lg font-bold" style={{ color: 'var(--text-primary)' }}>
-                ประวัติรายได้พิเศษ{displayName ? ` - ${displayName}` : ''}
+                {language === 'en' ? 'Extra income history' : 'ประวัติรายได้พิเศษ'}{displayName ? ` - ${displayName}` : ''}
               </h3>
               <button onClick={onClose} className="btn btn-ghost w-7 h-7 p-0 min-h-0 min-w-0">
                 <X className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
               </button>
             </div>
-            <OtMonthlyView records={records} onViewPhoto={setViewingPhotoUrl} loading={loading} />
+            <OtMonthlyView language={language} records={records} onViewPhoto={setViewingPhotoUrl} loading={loading} />
           </AdminModalShell>
         )}
       </AnimatePresence>
 
-      <ImageViewerModal imageUrl={viewingPhotoUrl} onClose={() => setViewingPhotoUrl(null)} />
+      <ImageViewerModal language={language} imageUrl={viewingPhotoUrl} onClose={() => setViewingPhotoUrl(null)} />
     </>
   );
 }

@@ -13,7 +13,7 @@ import { getHolidayMap, getHolidaysForMonth } from '@/lib/thai-holidays';
 import { getLeaveTypeMeta, getStatusBadge, LEAVE_TYPE_LIST } from '@/lib/leave-types';
 import { getIncomeClaimTypeMeta, INCOME_CLAIM_TYPE_LIST } from '@/lib/ot-types';
 import { getWorkDurationLabel } from '@/lib/ot-duration';
-import { formatDateThai as formatDateThaiUtil, getLeaveDays as getLeaveDaysUtil } from '@/lib/date-utils';
+import { formatDate, getLeaveDays as getLeaveDaysUtil } from '@/lib/date-utils';
 import { buildDateKey, leaveSpansDateKey, leaveStartsInMonth, otInMonth, otMatchesDateKey } from '@/lib/leave-calendar';
 import { downloadCsv } from '@/lib/csv-export';
 import type { AppRole, LeavePersonSummary, LeaveRequestRecord, SessionUser } from '@/lib/app-types';
@@ -62,6 +62,9 @@ function DashboardContent() {
   const [showProfile, setShowProfile] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'all' | 'leave' | 'income'>('all');
+
+  const language = role === 'admin' ? 'en' : 'th';
+  const english = language === 'en';
 
   useEffect(() => {
     const fetchMe = async () => {
@@ -231,22 +234,24 @@ function DashboardContent() {
   const exportLeaveCsv = () => {
     const monthLeaves = leaves.filter(leave => leaveStartsInMonth(leave.startDate, year, month));
     if (monthLeaves.length === 0) {
-      alert('ไม่มีข้อมูลการลาในเดือนนี้');
+      alert(english ? 'No leave records for this month' : 'ไม่มีข้อมูลการลาในเดือนนี้');
       return false;
     }
 
-    const headers = ['รหัสพนักงาน', 'ชื่อ-นามสกุล', 'สาขา', 'ประเภทการลา', 'วันที่เริ่ม', 'วันที่สิ้นสุด', 'จำนวนวัน', 'สถานะ', 'ผู้อนุมัติ', 'วันที่อนุมัติ'];
+    const headers = english
+      ? ['Employee ID', 'Employee name', 'Branch', 'Leave type', 'Start date', 'End date', 'Days', 'Status', 'Approved by', 'Approval date']
+      : ['รหัสพนักงาน', 'ชื่อ-นามสกุล', 'สาขา', 'ประเภทการลา', 'วันที่เริ่ม', 'วันที่สิ้นสุด', 'จำนวนวัน', 'สถานะ', 'ผู้อนุมัติ', 'วันที่อนุมัติ'];
     const rows = monthLeaves.map(leave => [
       leave.userId?.employeeId || '',
       personName(leave.userId),
       leave.userId?.branch || '',
-      getLeaveTypeMeta(leave.leaveType).label,
-      formatDateThaiUtil(leave.startDate),
-      formatDateThaiUtil(leave.endDate),
+      getLeaveTypeMeta(leave.leaveType, language).label,
+      formatDate(leave.startDate, language),
+      formatDate(leave.endDate, language),
       getLeaveDaysUtil(leave.startDate, leave.endDate),
-      getStatusBadge(leave.status).label,
+      getStatusBadge(leave.status, language).label,
       personName(leave.approvedBy),
-      leave.approvedAt ? formatDateThaiUtil(leave.approvedAt) : '',
+      leave.approvedAt ? formatDate(leave.approvedAt, language) : '',
     ]);
 
     downloadCsv(`leave_report_${year}_${month + 1}.csv`, headers, rows);
@@ -256,24 +261,26 @@ function DashboardContent() {
   const exportOtCsv = () => {
     const monthOt = otRecords.filter(ot => otInMonth(ot.date, year, month));
     if (monthOt.length === 0) {
-      alert('ไม่มีข้อมูลรายได้พิเศษในเดือนนี้');
+      alert(english ? 'No extra income records for this month' : 'ไม่มีข้อมูลรายได้พิเศษในเดือนนี้');
       return false;
     }
 
-    const headers = ['รหัสพนักงาน', 'ชื่อ-นามสกุล', 'สาขา', 'ประเภทรายได้พิเศษ', 'วันที่', 'เวลาเริ่ม', 'เวลาจบ', 'รวมเวลาทำงาน', 'เหตุผล', 'สถานะ', 'ผู้อนุมัติ', 'วันที่อนุมัติ'];
+    const headers = english
+      ? ['Employee ID', 'Employee name', 'Branch', 'Extra income type', 'Work date', 'Start time', 'End time', 'Work duration', 'Reason', 'Status', 'Approved by', 'Approval date']
+      : ['รหัสพนักงาน', 'ชื่อ-นามสกุล', 'สาขา', 'ประเภทรายได้พิเศษ', 'วันที่', 'เวลาเริ่ม', 'เวลาจบ', 'รวมเวลาทำงาน', 'เหตุผล', 'สถานะ', 'ผู้อนุมัติ', 'วันที่อนุมัติ'];
     const rows = monthOt.map(ot => [
       ot.userId?.employeeId || '',
       personName(ot.userId),
       ot.userId?.branch || '',
-      getIncomeClaimTypeMeta(ot.claimType).label,
-      formatDateThaiUtil(ot.date),
+      getIncomeClaimTypeMeta(ot.claimType, language).label,
+      formatDate(ot.date, language),
       ot.startTime || '',
       ot.endTime || '',
-      getWorkDurationLabel(ot.startTime, ot.endTime) || '',
+      getWorkDurationLabel(ot.startTime, ot.endTime, language) || '',
       ot.reason,
-      getStatusBadge(ot.status).label,
+      getStatusBadge(ot.status, language).label,
       personName(ot.approvedBy),
-      ot.approvedAt ? formatDateThaiUtil(ot.approvedAt) : '',
+      ot.approvedAt ? formatDate(ot.approvedAt, language) : '',
     ]);
 
     downloadCsv(`income_report_${year}_${month + 1}.csv`, headers, rows);
@@ -293,7 +300,7 @@ function DashboardContent() {
     const leaveExported = exportLeaveCsv();
     const otExported = exportOtCsv();
     if (!leaveExported && !otExported) {
-      alert('ไม่มีข้อมูลในเดือนนี้');
+      alert(english ? 'No records for this month' : 'ไม่มีข้อมูลในเดือนนี้');
     }
   };
 
@@ -301,6 +308,10 @@ function DashboardContent() {
     return null;
   }
 
+  const monthHeading = english
+    ? currentDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+    : `${THAI_MONTHS[month]} ${year + 543}`;
+  const weekdays = english ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : THAI_DAYS;
   const holidayMap = getHolidayMap(year, month);
   const monthHolidays = getHolidaysForMonth(year, month);
 
@@ -319,7 +330,7 @@ function DashboardContent() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--bg-base)' }}>
+    <div lang={language} className="min-h-screen" style={{ background: 'var(--bg-base)' }}>
       <Sidebar role={role} />
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
@@ -333,7 +344,7 @@ function DashboardContent() {
               disabled={loading}
               className="btn btn-ghost w-12 h-12 p-0 rounded-full"
               style={{ background: 'var(--accent-light)' }}
-              title="รีเฟรช"
+              title={english ? 'Refresh' : 'รีเฟรช'}
             >
               <RefreshCw className={`w-7 h-7 ${loading ? 'animate-spin' : ''}`} strokeWidth={2.5} style={{ color: 'var(--accent)' }} />
             </button>
@@ -341,7 +352,7 @@ function DashboardContent() {
               onClick={exportToCSV}
               className="btn btn-ghost w-12 h-12 p-0 rounded-full"
               style={{ background: 'var(--accent-light)' }}
-              title={viewMode === 'leave' ? 'Export CSV (ลา)' : viewMode === 'income' ? 'Export CSV (รายได้พิเศษ)' : 'Export CSV (ลา + รายได้พิเศษ)'}
+              title={english ? 'Export CSV' : viewMode === 'leave' ? 'Export CSV (ลา)' : viewMode === 'income' ? 'Export CSV (รายได้พิเศษ)' : 'Export CSV (ลา + รายได้พิเศษ)'}
             >
               <Download className="w-7 h-7" strokeWidth={2.5} style={{ color: 'var(--accent)' }} />
             </button>
@@ -362,7 +373,7 @@ function DashboardContent() {
               <ChevronLeft className="w-7 h-7" strokeWidth={3} style={{ color: 'var(--accent)' }} />
             </button>
             <h2 className="flex-1 min-w-0 text-center text-fluid-base font-bold truncate" style={{ color: 'var(--text-primary)' }}>
-              {THAI_MONTHS[month]} {year + 543}
+              {monthHeading}
             </h2>
             <button
               onClick={goToNextMonth}
@@ -381,9 +392,9 @@ function DashboardContent() {
                 className="input shrink-0 py-2 px-2 text-fluid-xs font-bold"
                 style={{ width: '104px' }}
               >
-                <option value="all">ทุกสาขา</option>
+                <option value="all">All branches</option>
                 {(branchesLoading ? [] : branches).map((b) => (
-                  <option key={b.code} value={b.code}>สาขา {b.code}</option>
+                  <option key={b.code} value={b.code}>Branch {b.code}</option>
                 ))}
               </select>
             ) : user?.branch ? (
@@ -399,9 +410,9 @@ function DashboardContent() {
           {/* View mode: overview / leave only / income only */}
           <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.02 }} className="card p-1.5 flex items-center gap-1">
             {([
-              { key: 'all', label: 'ภาพรวม' },
-              { key: 'leave', label: 'ลา' },
-              { key: 'income', label: 'รายได้' },
+              { key: 'all', label: english ? 'Overview' : 'ภาพรวม' },
+              { key: 'leave', label: english ? 'Leave' : 'ลา' },
+              { key: 'income', label: english ? 'Extra income' : 'รายได้' },
             ] as const).map((opt) => (
               <button
                 key={opt.key}
@@ -420,7 +431,7 @@ function DashboardContent() {
           {/* Calendar */}
           <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }} className="card overflow-hidden">
             <div className="grid grid-cols-7" style={{ background: 'var(--bg-inset)' }}>
-              {THAI_DAYS.map((day) => (
+              {weekdays.map((day) => (
                 <div key={day} className="py-2.5 text-center text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                   {day}
                 </div>
@@ -466,7 +477,7 @@ function DashboardContent() {
                                   {types.slice(0, 3).map((type, i) => (
                                     <div
                                       key={type}
-                                      className={`w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center text-white font-bold ${getLeaveTypeMeta(type).bgClass}`}
+                                      className={`w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center text-white font-bold ${getLeaveTypeMeta(type, language).bgClass}`}
                                       style={{
                                         fontSize: '8px',
                                         marginLeft: i > 0 ? '-4px' : '0',
@@ -488,7 +499,7 @@ function DashboardContent() {
                                   {claimTypes.slice(0, 3).map((claimType, i) => (
                                     <div
                                       key={claimType}
-                                      className={`w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center text-white font-bold ${getIncomeClaimTypeMeta(claimType).bgClass}`}
+                                      className={`w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center text-white font-bold ${getIncomeClaimTypeMeta(claimType, language).bgClass}`}
                                       style={{
                                         fontSize: '8px',
                                         marginLeft: i > 0 ? '-4px' : '0',
@@ -496,7 +507,7 @@ function DashboardContent() {
                                         zIndex: 3 - i,
                                         position: 'relative',
                                       }}
-                                      title={getIncomeClaimTypeMeta(claimType).label}
+                                      title={getIncomeClaimTypeMeta(claimType, language).label}
                                     >
                                       {i === 0 ? dayOt.length : ''}
                                     </div>
@@ -524,17 +535,22 @@ function DashboardContent() {
                   if (!isEmpty) return null;
 
                   const scopeLabel = role === 'admin' ? selectedBranch : user?.branch;
-                  const dataLabel = viewMode === 'income' ? 'รายได้พิเศษ' : viewMode === 'leave' ? 'การลา' : 'การลาและรายได้พิเศษ';
+                  const dataLabels = english
+                    ? { income: 'extra income', leave: 'leave', all: 'leave or extra income' }
+                    : { income: 'รายได้พิเศษ', leave: 'การลา', all: 'การลาและรายได้พิเศษ' };
+                  const dataLabel = dataLabels[viewMode];
 
                   return (
                     <div className="p-12 text-center" style={{ background: 'var(--bg-surface)' }}>
                       <div className="w-16 h-16 rounded-full bg-surface-variant flex items-center justify-center mx-auto mb-4 border border-border">
                         <AlertCircle className="w-8 h-8 text-muted opacity-30" />
                       </div>
-                      <h4 className="text-[13px] font-bold mb-1" style={{ color: 'var(--text-primary)' }}>ไม่พบข้อมูล{dataLabel}</h4>
+                      <h4 className="text-[13px] font-bold mb-1" style={{ color: 'var(--text-primary)' }}>{english ? `No ${dataLabel} records` : `ไม่พบข้อมูล${dataLabel}`}</h4>
                       <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                        {role === 'admin' && selectedBranch === 'all'
-                          ? `ไม่พบข้อมูล${dataLabel}ที่ผ่านการอนุมัติในระบบ`
+                        {english
+                          ? (selectedBranch === 'all'
+                            ? `No approved ${dataLabel} requests for this month.`
+                            : `No approved ${dataLabel} requests for branch ${scopeLabel} this month.`)
                           : `ยังไม่มีการอนุมัติ${dataLabel}ในสาขา ${scopeLabel}`}
                       </p>
                     </div>
@@ -549,18 +565,18 @@ function DashboardContent() {
             {viewMode !== 'income' && LEAVE_TYPE_LIST.map((lt) => (
               <div key={lt.value} className="flex items-center gap-1.5">
                 <div className={`w-2.5 h-2.5 rounded-full ${lt.bgClass}`} />
-                <span className="text-fluid-xs" style={{ color: 'var(--text-muted)' }}>{lt.label}</span>
+                <span className="text-fluid-xs" style={{ color: 'var(--text-muted)' }}>{getLeaveTypeMeta(lt.value, language).label}</span>
               </div>
             ))}
             {viewMode !== 'leave' && INCOME_CLAIM_TYPE_LIST.map((ct) => (
               <div key={ct.value} className="flex items-center gap-1.5">
                 <div className={`w-2.5 h-2.5 rounded-full ${ct.bgClass}`} />
-                <span className="text-fluid-xs" style={{ color: 'var(--text-muted)' }}>{ct.label}</span>
+                <span className="text-fluid-xs" style={{ color: 'var(--text-muted)' }}>{getIncomeClaimTypeMeta(ct.value, language).label}</span>
               </div>
             ))}
             <div className="flex items-center gap-1.5">
               <div className="w-2.5 h-2.5 rounded-full" style={{ background: '#ef4444', opacity: 0.5 }} />
-              <span className="text-fluid-xs" style={{ color: 'var(--text-muted)' }}>วันหยุดบริษัท</span>
+              <span className="text-fluid-xs" style={{ color: 'var(--text-muted)' }}>{english ? 'Company holidays' : 'วันหยุดบริษัท'}</span>
             </div>
           </div>
 
@@ -573,7 +589,7 @@ function DashboardContent() {
               className="flex items-center gap-2 overflow-x-auto pb-1"
             >
               <Star className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#ef4444' }} />
-              <span className="text-fluid-xs flex-shrink-0" style={{ color: 'var(--text-muted)' }}>วันหยุด:</span>
+              <span className="text-fluid-xs flex-shrink-0" style={{ color: 'var(--text-muted)' }}>{english ? 'Holidays:' : 'วันหยุด:'}</span>
               {monthHolidays.map((holiday) => {
                 const d = holiday.date.split('-');
                 const dayNum = parseInt(d[2]);
@@ -583,7 +599,7 @@ function DashboardContent() {
                     className="text-fluid-xs px-1.5 py-0.5 rounded flex-shrink-0 whitespace-nowrap"
                     style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' }}
                   >
-                    {dayNum} {holiday.nameTh}
+                    {dayNum} {english ? holiday.name : holiday.nameTh}
                   </span>
                 );
               })}
@@ -613,7 +629,7 @@ function DashboardContent() {
             >
               <div className="p-3 px-4 flex items-center justify-between" style={{ borderBottom: '1px solid var(--border)' }}>
                 <h3 className="text-fluid-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                  {selectedDay.date} {THAI_MONTHS[month]} {year + 543}
+                  {selectedDay.date} {monthHeading}
                 </h3>
                 <button onClick={() => setShowPopup(false)} className="btn btn-ghost w-7 h-7 p-0 min-h-0 min-w-0">
                   <X className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
@@ -622,7 +638,7 @@ function DashboardContent() {
               <div className="p-2 space-y-1.5 overflow-y-auto max-h-[55vh]">
                 {selectedDay.leaves.length > 0 && (
                   <p className="text-[10px] font-bold uppercase tracking-wider px-1 pt-1" style={{ color: 'var(--text-muted)' }}>
-                    🍃 ลา ({selectedDay.leaves.length} คน)
+                    🍃 {english ? `Leave (${selectedDay.leaves.length})` : `ลา (${selectedDay.leaves.length} คน)`}
                   </p>
                 )}
                 {selectedDay.leaves.map((leave) => (
@@ -668,9 +684,9 @@ function DashboardContent() {
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 mt-1">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${getLeaveTypeMeta(leave.leaveType).bgClass}`} />
-                        <p className="text-fluid-xs" style={{ color: getLeaveTypeMeta(leave.leaveType).color }}>
-                          {getLeaveTypeMeta(leave.leaveType).label} ({getLeaveDaysUtil(leave.startDate, leave.endDate)} วัน)
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${getLeaveTypeMeta(leave.leaveType, language).bgClass}`} />
+                        <p className="text-fluid-xs" style={{ color: getLeaveTypeMeta(leave.leaveType, language).color }}>
+                          {getLeaveTypeMeta(leave.leaveType, language).label} ({getLeaveDaysUtil(leave.startDate, leave.endDate)} {english ? 'days' : 'วัน'})
                         </p>
                       </div>
                       {leave.reason && (
@@ -682,7 +698,7 @@ function DashboardContent() {
 
                 {selectedDay.ot.length > 0 && (
                   <p className="text-[10px] font-bold uppercase tracking-wider px-1 pt-2" style={{ color: 'var(--text-muted)' }}>
-                    ⏰ รายได้พิเศษ ({selectedDay.ot.length} คน)
+                    ⏰ {english ? `Extra income (${selectedDay.ot.length})` : `รายได้พิเศษ (${selectedDay.ot.length} คน)`}
                   </p>
                 )}
                 {selectedDay.ot.map((ot) => (
@@ -711,11 +727,11 @@ function DashboardContent() {
                         )}
                       </div>
                       <p className="text-fluid-xs" style={{ color: 'var(--text-muted)' }}>@{ot.userId?.lineDisplayName}</p>
-                      <p className="text-fluid-xs mt-1 font-medium" style={{ color: getIncomeClaimTypeMeta(ot.claimType).color }}>
-                        {getIncomeClaimTypeMeta(ot.claimType).label}
+                      <p className="text-fluid-xs mt-1 font-medium" style={{ color: getIncomeClaimTypeMeta(ot.claimType, language).color }}>
+                        {getIncomeClaimTypeMeta(ot.claimType, language).label}
                       </p>
                       {(() => {
-                        const durationLabel = getWorkDurationLabel(ot.startTime, ot.endTime);
+                        const durationLabel = getWorkDurationLabel(ot.startTime, ot.endTime, language);
                         return durationLabel ? (
                           <p className="text-fluid-xs" style={{ color: 'var(--accent)' }}>
                             {ot.startTime}–{ot.endTime} ({durationLabel})
@@ -734,7 +750,7 @@ function DashboardContent() {
         )}
       </AnimatePresence>
 
-      <ProfileModal user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
+      <ProfileModal language={language} user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
       </div>
       <BottomNav role={role} />
     </div>

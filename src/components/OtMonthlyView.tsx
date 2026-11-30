@@ -26,12 +26,13 @@ export interface OtMonthlyRecord {
 }
 
 interface OtMonthlyViewProps {
+  language?: 'th' | 'en';
   records: OtMonthlyRecord[];
   onViewPhoto: (url: string) => void;
   loading?: boolean;
 }
 
-export default function OtMonthlyView({ records, onViewPhoto, loading }: OtMonthlyViewProps) {
+export default function OtMonthlyView({ records, onViewPhoto, loading, language = 'th' }: OtMonthlyViewProps) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -61,7 +62,9 @@ export default function OtMonthlyView({ records, onViewPhoto, loading }: OtMonth
           <ChevronLeft className="w-5 h-5" style={{ color: 'var(--text-primary)' }} />
         </button>
         <span className="text-fluid-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-          {THAI_MONTHS[month]} {year + 543}
+          {language === 'en'
+            ? currentDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+            : `${THAI_MONTHS[month]} ${year + 543}`}
         </span>
         <button type="button" onClick={goToNextMonth} className="btn btn-ghost w-9 h-9 p-0">
           <ChevronRight className="w-5 h-5" style={{ color: 'var(--text-primary)' }} />
@@ -70,7 +73,7 @@ export default function OtMonthlyView({ records, onViewPhoto, loading }: OtMonth
 
       <div className="card p-3 text-center">
         <p className="text-fluid-xs" style={{ color: 'var(--text-muted)' }}>
-          รายการอนุมัติแล้วเดือนนี้ <span className="font-bold" style={{ color: 'var(--accent)' }}>{approvedCount}</span> รายการ
+          {language === 'en' ? 'Approved requests this month' : 'รายการอนุมัติแล้วเดือนนี้'} <span className="font-bold" style={{ color: 'var(--accent)' }}>{approvedCount}</span>{language === 'th' && ' รายการ'}
         </p>
       </div>
 
@@ -82,7 +85,10 @@ export default function OtMonthlyView({ records, onViewPhoto, loading }: OtMonth
         ) : (
           Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day, index) => {
             const dayRecords = recordsByDay.get(day);
-            const weekday = THAI_WEEKDAYS_SHORT[new Date(year, month, day).getDay()];
+            const date = new Date(year, month, day);
+            const weekday = language === 'en'
+              ? date.toLocaleDateString('en-GB', { weekday: 'short' })
+              : THAI_WEEKDAYS_SHORT[date.getDay()];
 
             return (
               <div
@@ -101,10 +107,10 @@ export default function OtMonthlyView({ records, onViewPhoto, loading }: OtMonth
                 {dayRecords && (
                   <div className="mt-1.5 space-y-1.5 pl-1">
                     {dayRecords.map((record) => {
-                      const typeMeta = getIncomeClaimTypeMeta(record.claimType);
+                      const typeMeta = getIncomeClaimTypeMeta(record.claimType, language);
                       const TypeIcon = typeMeta.icon;
-                      const badge = getStatusBadge(record.status);
-                      const durationLabel = getWorkDurationLabel(record.startTime, record.endTime);
+                      const badge = getStatusBadge(record.status, language);
+                      const durationLabel = getWorkDurationLabel(record.startTime, record.endTime, language);
 
                       return (
                         <div key={record._id} className="rounded-[var(--radius-sm)] p-2" style={{ background: 'var(--bg-inset)' }}>

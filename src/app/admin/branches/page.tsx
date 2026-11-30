@@ -83,7 +83,7 @@ export default function AdminBranchesPage() {
 
   const handleSave = async () => {
     if (!form.code || !form.name) {
-      showToast('error', 'กรุณาระบุรหัสและชื่อสาขา');
+      showToast('error', 'Enter a branch code and name.');
       return;
     }
 
@@ -92,11 +92,11 @@ export default function AdminBranchesPage() {
       const lat = parseFloat(form.lat);
       const lon = parseFloat(form.lon);
       if (isNaN(lat) || isNaN(lon)) {
-        showToast('error', 'พิกัด Latitude/Longitude ไม่ถูกต้อง');
+        showToast('error', 'Enter valid latitude and longitude values.');
         return;
       }
       if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-        showToast('error', 'พิกัดอยู่นอกช่วงที่ถูกต้อง');
+        showToast('error', 'Latitude or longitude is out of range.');
         return;
       }
     }
@@ -124,22 +124,22 @@ export default function AdminBranchesPage() {
 
       const data = await res.json();
       if (data.success) {
-        showToast('success', isAdding ? 'เพิ่มสาขาสำเร็จ' : 'อัปเดตข้อมูลสำเร็จ');
+        showToast('success', isAdding ? 'Branch added' : 'Changes saved');
         setEditingBranch(null);
         setIsAdding(false);
         refetchBranches();
       } else {
-        showToast('error', data.error || 'เกิดข้อผิดพลาด');
+        showToast('error', data.error || 'Something went wrong');
       }
     } catch (err) {
-      showToast('error', 'เกิดข้อผิดพลาดในการเชื่อมต่อ');
+      showToast('error', 'Connection failed');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (code: string) => {
-    if (!confirm(`คุณแน่ใจหรือไม่ว่าต้องการลบสาขา ${code}?`)) return;
+    if (!confirm(`Delete branch ${code}?`)) return;
 
     try {
       const res = await fetch(`/api/branches?code=${code}`, {
@@ -147,13 +147,13 @@ export default function AdminBranchesPage() {
       });
       const data = await res.json();
       if (data.success) {
-        showToast('success', 'ลบสาขาสำเร็จ');
+        showToast('success', 'Branch deleted');
         refetchBranches();
       } else {
-        showToast('error', data.error || 'เกิดข้อผิดพลาด');
+        showToast('error', data.error || 'Something went wrong');
       }
     } catch (err) {
-      showToast('error', 'เกิดข้อผิดพลาดในการเชื่อมต่อ');
+      showToast('error', 'Connection failed');
     }
   };
 
@@ -166,7 +166,7 @@ export default function AdminBranchesPage() {
     <div className="min-h-screen" style={{ background: 'var(--bg-base)' }}>
       <Sidebar role="admin" />
       <div className="lg:pl-[240px] pb-6">
-        <PageHeader title="จัดการสาขา" subtitle="กำหนดพิกัด แผนที่ และรัศมีของแต่ละสาขา" backHref="/admin/home" />
+        <PageHeader title="Branch management" subtitle="Set branch locations and check-in boundaries" backHref="/admin/home" />
 
         <div className="px-4 lg:px-8 py-3">
           <div className="max-w-4xl mx-auto space-y-4">
@@ -177,7 +177,7 @@ export default function AdminBranchesPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
                 <input 
                   type="text" 
-                  placeholder="ค้นหาสาขา..." 
+                  placeholder="Search branches..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="input w-full pl-10 h-10 text-sm"
@@ -187,7 +187,7 @@ export default function AdminBranchesPage() {
                 onClick={startAdd}
                 className="btn btn-primary h-10 px-6 flex items-center gap-2 font-bold whitespace-nowrap"
               >
-                <Plus className="w-4 h-4" /> เพิ่มสาขาใหม่
+                <Plus className="w-4 h-4" /> Add branch
               </button>
             </div>
 
@@ -208,7 +208,7 @@ export default function AdminBranchesPage() {
 
                   <h3 className="text-fluid-sm font-black mb-3 flex items-center gap-2">
                     {isAdding ? <Plus className="text-accent" /> : <Edit2 className="text-accent" />}
-                    {isAdding ? 'เพิ่มสาขาใหม่' : `แก้ไขสาขา ${form.code}`}
+                    {isAdding ? 'Add branch' : `Edit branch ${form.code}`}
                   </h3>
 
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -220,7 +220,7 @@ export default function AdminBranchesPage() {
                             <span className="text-fluid-xs font-black uppercase tracking-widest">Interactive Map</span>
                          </div>
                          <div className="text-[10px] font-bold text-muted bg-surface px-2 py-0.5 rounded-full">
-                            รัศมีที่กำหนด: {form.radius}ม.
+                            Check-in radius: {form.radius} m
                          </div>
                       </div>
                       
@@ -258,21 +258,21 @@ export default function AdminBranchesPage() {
                     <div className="lg:col-span-5 space-y-3">
                       <div className="space-y-4">
                         <div>
-                          <label className="text-fluid-xs font-bold text-muted mb-1 block uppercase tracking-wider">รหัสสาขา</label>
+                          <label className="text-fluid-xs font-bold text-muted mb-1 block uppercase tracking-wider">Branch code</label>
                           <input 
                             disabled={!isAdding}
                             value={form.code}
                             onChange={e => setForm({...form, code: e.target.value})}
-                            placeholder="เช่น AYA"
+                            placeholder="e.g. AYA"
                             className="input w-full bg-inset font-bold"
                           />
                         </div>
                         <div>
-                          <label className="text-fluid-xs font-bold text-muted mb-1 block uppercase tracking-wider">ชื่อสาขา</label>
+                          <label className="text-fluid-xs font-bold text-muted mb-1 block uppercase tracking-wider">Branch name</label>
                           <input 
                             value={form.name}
                             onChange={e => setForm({...form, name: e.target.value})}
-                            placeholder="ชื่อเต็ม"
+                            placeholder="Full branch name"
                             className="input w-full bg-inset"
                           />
                         </div>
@@ -291,26 +291,26 @@ export default function AdminBranchesPage() {
                                 onChange={e => setForm({...form, radius: parseInt(e.target.value) || 50})}
                                 className="input w-24 bg-white dark:bg-black/20 text-center font-black"
                               />
-                              <span className="text-sm font-bold text-muted">เมตร (m)</span>
+                              <span className="text-sm font-bold text-muted">meters (m)</span>
                            </div>
                            <p className="text-[10px] text-muted mt-3 italic leading-relaxed">
-                              * รัศมีที่ใช้ตรวจสอบว่าพนักงานอยู่ในพื้นที่หรือไม่ 
-                              (แนะนำ: 50 - 100 เมตร)
+                              * Employees must be within this radius to check in.
+                              (Recommended: 50–100 m)
                            </p>
                         </div>
 
                         <div>
-                          <label className="text-fluid-xs font-bold text-muted mb-1 block uppercase tracking-wider">รายละเอียด</label>
+                          <label className="text-fluid-xs font-bold text-muted mb-1 block uppercase tracking-wider">Description</label>
                           <textarea 
                             value={form.description}
                             onChange={e => setForm({...form, description: e.target.value})}
-                            placeholder="รายละเอียด..."
+                            placeholder="Details..."
                             className="input w-full bg-inset min-h-[60px]"
                           />
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <label className="text-fluid-xs font-bold text-muted uppercase tracking-wider">สถานะ:</label>
+                          <label className="text-fluid-xs font-bold text-muted uppercase tracking-wider">Status:</label>
                           <button 
                             onClick={() => setForm({...form, active: !form.active})}
                             className={`px-4 py-1 rounded-full text-[10px] font-black transition-all ${form.active ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}
@@ -321,13 +321,13 @@ export default function AdminBranchesPage() {
                       </div>
 
                       <div className="pt-4 flex gap-3 justify-end">
-                        <button onClick={cancelEdit} className="btn bg-surface hover:bg-surface-hover px-6 text-sm font-bold">ยกเลิก</button>
+                        <button onClick={cancelEdit} className="btn bg-surface hover:bg-surface-hover px-6 text-sm font-bold">Cancel</button>
                         <button 
                           onClick={handleSave} 
                           disabled={saving}
                           className="btn btn-primary px-8 flex items-center gap-2 text-sm font-black shadow-lg shadow-accent/20"
                         >
-                          {saving ? 'กำลังบันทึก...' : <><Save className="w-4 h-4" /> บันทึก</>}
+                          {saving ? 'Saving...' : <><Save className="w-4 h-4" /> Save</>}
                         </button>
                       </div>
                     </div>
@@ -345,7 +345,7 @@ export default function AdminBranchesPage() {
               ) : filteredBranches.length === 0 ? (
                 <div className="col-span-full card p-12 text-center opacity-40">
                   <MapPin className="w-12 h-12 mx-auto mb-4" />
-                  <p className="font-bold">ไม่พบข้อมูลสาขา</p>
+                  <p className="font-bold">No branches found</p>
                 </div>
               ) : (
                 filteredBranches.map(branch => (
@@ -363,14 +363,14 @@ export default function AdminBranchesPage() {
                           <button 
                             onClick={() => startEdit(branch)} 
                             className="p-2 hover:bg-accent/10 rounded-lg text-accent transition-colors"
-                            title="แก้ไข"
+                            title="Edit"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
                           <button 
                             onClick={() => handleDelete(branch.code)} 
                             className="p-2 hover:bg-red-500/10 rounded-lg text-red-500 transition-colors"
-                            title="ลบ"
+                            title="Delete"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -378,19 +378,19 @@ export default function AdminBranchesPage() {
                       </div>
 
                       <h4 className="font-black text-base mb-1" style={{ color: 'var(--text-primary)' }}>{branch.name}</h4>
-                      <p className="text-fluid-xs text-muted mb-4 line-clamp-1">{branch.description || 'ไม่มีรายละเอียด'}</p>
+                      <p className="text-fluid-xs text-muted mb-4 line-clamp-1">{branch.description || 'No description'}</p>
 
                       <div className="pt-3 border-t border-border/50 flex flex-col gap-2">
                          <div className="flex items-center justify-between">
                             <div className="flex items-center gap-1.5">
                                <MapPin className="w-3 h-3 text-accent" />
                                <span className="text-[10px] font-bold text-muted">
-                                 {branch.location ? `${branch.location.lat.toFixed(4)}, ${branch.location.lon.toFixed(4)}` : 'ยังไม่ระบุ'}
+                                 {branch.location ? `${branch.location.lat.toFixed(4)}, ${branch.location.lon.toFixed(4)}` : 'Not set'}
                                </span>
                             </div>
                             <div className="flex items-center gap-1.5">
                                <Target className="w-3 h-3 text-accent" />
-                               <span className="text-[10px] font-black text-accent">{branch.radius || 50}ม.</span>
+                               <span className="text-[10px] font-black text-accent">{branch.radius || 50} m</span>
                             </div>
                          </div>
                       </div>

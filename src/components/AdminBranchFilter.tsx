@@ -11,7 +11,7 @@ export default function AdminBranchFilter({
   selectedBranch,
   onSelectBranch,
   branchCodes,
-  allLabel = 'ทุกสาขา',
+  allLabel = 'All branches',
 }: AdminBranchFilterProps) {
   return (
     <div className="flex overflow-x-auto pb-2 gap-2 scrollbar-hide">
@@ -35,7 +35,7 @@ export default function AdminBranchFilter({
               : 'bg-surface text-muted border border-border'
           }`}
         >
-          สาขา {code}
+          Branch {code}
         </button>
       ))}
     </div>

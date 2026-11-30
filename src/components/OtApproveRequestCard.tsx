@@ -6,7 +6,8 @@ import AdminCardShell from '@/components/AdminCardShell';
 import UserAvatar from '@/components/UserAvatar';
 import ImageViewerModal from '@/components/ImageViewerModal';
 import OtPersonHistoryModal from '@/components/OtPersonHistoryModal';
-import { formatDateThai } from '@/lib/date-utils';
+import { getStatusBadge } from '@/lib/leave-types';
+import { formatDate } from '@/lib/date-utils';
 import { getIncomeClaimTypeMeta } from '@/lib/ot-types';
 import { getWorkDurationLabel } from '@/lib/ot-duration';
 
@@ -33,6 +34,7 @@ export interface OtApproveRequest {
 }
 
 interface OtApproveRequestCardProps {
+  language?: 'th' | 'en';
   request: OtApproveRequest;
   index: number;
   actionLoading: string | null;
@@ -45,6 +47,7 @@ export default function OtApproveRequestCard({
   request,
   index,
   actionLoading,
+  language = 'th',
   onOpenProfile,
   onApprove,
   onReject,
@@ -79,7 +82,7 @@ export default function OtApproveRequestCard({
                 <span className="text-fluid-xs font-normal" style={{ color: 'var(--text-muted)' }}>({request.userId.employeeId})</span>
               )}
             </h3>
-            <span className="badge badge-warning shrink-0">รออนุมัติ</span>
+            <span className="badge badge-warning shrink-0">{getStatusBadge('pending', language).label}</span>
           </div>
           <div className="flex items-center justify-between gap-2 mt-0.5">
             <p className="text-fluid-xs truncate" style={{ color: 'var(--text-muted)' }}>
@@ -93,7 +96,7 @@ export default function OtApproveRequestCard({
                 style={{ color: 'var(--accent)' }}
               >
                 <History className="w-3.5 h-3.5" />
-                ดูประวัติ
+                {language === 'en' ? 'View history' : 'ดูประวัติ'}
               </button>
               {request.userId?.phone && (
                 <a href={`tel:${request.userId.phone}`} className="shrink-0">
@@ -108,7 +111,7 @@ export default function OtApproveRequestCard({
       <div className="p-4" style={{ background: 'var(--bg-inset)' }}>
         <div className="flex items-center gap-2 mb-2">
           {(() => {
-            const typeMeta = getIncomeClaimTypeMeta(request.claimType);
+            const typeMeta = getIncomeClaimTypeMeta(request.claimType, language);
             const TypeIcon = typeMeta.icon;
             return (
               <>
@@ -121,10 +124,10 @@ export default function OtApproveRequestCard({
         <div className="flex items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-2">
             <Clock className="w-3.5 h-3.5" style={{ color: 'var(--text-muted)' }} strokeWidth={1.8} />
-            <span className="text-fluid-xs" style={{ color: 'var(--text-muted)' }}>{formatDateThai(request.date)}</span>
+            <span className="text-fluid-xs" style={{ color: 'var(--text-muted)' }}>{formatDate(request.date, language)}</span>
           </div>
           {(() => {
-            const durationLabel = getWorkDurationLabel(request.startTime, request.endTime);
+            const durationLabel = getWorkDurationLabel(request.startTime, request.endTime, language);
             return durationLabel ? (
               <span className="badge badge-accent shrink-0">
                 {request.startTime}–{request.endTime} ({durationLabel})
@@ -138,7 +141,7 @@ export default function OtApproveRequestCard({
               className="btn btn-ghost px-2.5 py-1 min-h-0 text-fluid-xs shrink-0"
             >
               <ImageIcon className="w-3.5 h-3.5" />
-              ดูภาพ
+              {language === 'en' ? 'View photo' : 'ดูภาพ'}
             </button>
           )}
         </div>
@@ -157,7 +160,7 @@ export default function OtApproveRequestCard({
           ) : (
             <>
               <CheckCircle2 className="w-4 h-4" />
-              อนุมัติ
+              {language === 'en' ? 'Approve' : 'อนุมัติ'}
             </>
           )}
         </button>
@@ -167,12 +170,12 @@ export default function OtApproveRequestCard({
           className="btn btn-danger flex-1 text-fluid-sm font-semibold disabled:opacity-50"
         >
           <XCircle className="w-4 h-4" />
-          ไม่อนุมัติ
+          {language === 'en' ? 'Reject' : 'ไม่อนุมัติ'}
         </button>
       </div>
 
-      <ImageViewerModal imageUrl={showPhoto ? request.photoUrl ?? null : null} onClose={() => setShowPhoto(false)} />
-      <OtPersonHistoryModal
+      <ImageViewerModal language={language} imageUrl={showPhoto ? request.photoUrl ?? null : null} onClose={() => setShowPhoto(false)} />
+      <OtPersonHistoryModal language={language}
         userId={showHistory ? request.userId._id : null}
         displayName={
           request.userId?.name && request.userId?.surname

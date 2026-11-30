@@ -53,7 +53,7 @@ export default function AdminTaskCard({
                 {task.status === 'active' ? 'Active' : 'Closed'}
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold" style={{ background: 'var(--bg-inset)', color: 'var(--text-muted)' }}>
-                {getTaskCategoryLabel(task.category)}
+                {getTaskCategoryLabel(task.category, 'en')}
               </span>
               {task.branches.map((branchCode) => (
                 <span key={branchCode} className="px-1.5 py-0.5 rounded text-[9px] font-bold" style={{ background: 'var(--accent-light)', color: 'var(--accent)' }}>{branchCode}</span>
@@ -62,17 +62,17 @@ export default function AdminTaskCard({
             <h3 className="text-fluid-sm font-bold" style={{ color: 'var(--text-primary)' }}>{task.title}</h3>
             {task.description && <p className="text-fluid-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{task.description}</p>}
             <div className="flex items-center gap-3 mt-2 text-fluid-xs" style={{ color: 'var(--text-muted)' }}>
-              <span>{task.questions.length} ข้อ</span>
+              <span>{task.questions.length} questions</span>
               <span className="flex items-center gap-1">
                 <Users className="w-3 h-3" />
-                {task.submissions.length} ส่งแล้ว
+                {task.submissions.length} submitted
               </span>
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {task.status === 'active' && (
               <button onClick={() => onCloseTask(task._id)} className="btn btn-ghost p-2 text-[10px]" style={{ color: 'var(--warning)' }}>
-                ปิด
+                Close
               </button>
             )}
             <button onClick={() => onDeleteTask(task._id)} className="btn btn-ghost p-2" style={{ color: 'var(--danger)' }}>
@@ -89,7 +89,7 @@ export default function AdminTaskCard({
               style={{ color: 'var(--accent)' }}
             >
               {expandedTask === task._id ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-              ดูผลคะแนน ({task.submissions.length})
+              View scores ({task.submissions.length})
             </button>
           )}
           {task.status === 'active' && pendingCount > 0 && (
@@ -99,7 +99,7 @@ export default function AdminTaskCard({
               style={{ color: 'var(--danger)' }}
             >
               <UserCircle className="w-3.5 h-3.5" />
-              ยังไม่ส่ง ({pendingCount})
+              Not submitted ({pendingCount})
             </button>
           )}
         </div>
@@ -117,12 +117,12 @@ export default function AdminTaskCard({
               <div className="space-y-3">
                 <h4 className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-[var(--success)] ml-1">
                   <CheckCircle2 className="w-3 h-3" />
-                  ติตตามการส่งงาน ({task.submissions.length})
+                  Track submissions ({task.submissions.length})
                 </h4>
                 <div className="space-y-2">
                   {task.submissions.length === 0 ? (
                     <div className="p-4 rounded-[var(--radius-md)] border border-dashed border-[var(--border)] text-center">
-                      <p className="text-[10px] text-[var(--text-muted)]">ยังไม่มีผู้ส่งงาน</p>
+                      <p className="text-[10px] text-[var(--text-muted)]">No submissions yet</p>
                     </div>
                   ) : (
                     task.submissions.map((submission) => (
@@ -132,7 +132,7 @@ export default function AdminTaskCard({
                           <p className="text-fluid-xs font-bold text-[var(--text-primary)] truncate">
                             {submission.userId?.name && submission.userId?.surname ? `${submission.userId.name} ${submission.userId.surname}` : submission.userId?.lineDisplayName}
                           </p>
-                          <p className="text-[9px] text-[var(--text-muted)]">ส่งเมื่อ {new Date(submission.submittedAt).toLocaleDateString('th-TH')}</p>
+                          <p className="text-[9px] text-[var(--text-muted)]">Submitted on {new Date(submission.submittedAt).toLocaleDateString('en-GB')}</p>
                         </div>
                         <div className="flex flex-col items-end">
                           <div className="flex items-center gap-1">
@@ -153,12 +153,12 @@ export default function AdminTaskCard({
               <div className="space-y-3">
                 <h4 className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-[var(--danger)] ml-1">
                   <Users className="w-3 h-3" />
-                  ยังไม่ส่ง ({pendingDrivers.length})
+                  Not submitted ({pendingDrivers.length})
                 </h4>
                 <div className="space-y-2">
                   {pendingDrivers.length === 0 ? (
                     <div className="p-4 rounded-[var(--radius-md)] border border-dashed border-[var(--border)] text-center">
-                      <p className="text-[10px] text-[var(--success)]">ครบทุกคนแล้ว!</p>
+                      <p className="text-[10px] text-[var(--success)]">Everyone has submitted</p>
                     </div>
                   ) : (
                     pendingDrivers.map((driver) => (

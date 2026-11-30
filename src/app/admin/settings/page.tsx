@@ -65,10 +65,10 @@ function SettingsContent() {
         setUser({ ...user, name, surname, phone, employeeId });
         setTimeout(() => setSaved(false), 2000);
       } else {
-        setError(data.error || 'บันทึกข้อมูลไม่สำเร็จ');
+        setError(data.error || 'Unable to save changes');
       }
     } catch {
-      setError('เกิดข้อผิดพลาดในการเชื่อมต่อ');
+      setError('Connection failed');
     } finally {
       setSaving(false);
     }
@@ -95,7 +95,7 @@ function SettingsContent() {
               <h1 className="text-xl font-black tracking-tighter uppercase opacity-30">My Profile</h1>
               <div className="w-10" /> 
            </header>
-           <ProfileOverview user={user} isMe={true} onEditClick={() => setView('settings')} />
+           <ProfileOverview language="en" user={user} isMe={true} onEditClick={() => setView('settings')} />
         </div>
         <BottomNav role={role} />
       </div>
@@ -111,7 +111,7 @@ function SettingsContent() {
         <header className="px-6 pt-8 pb-4">
            <div className="max-w-xl mx-auto flex items-center justify-between">
               <div>
-                 <h1 className="text-2xl font-black tracking-tighter">ตั้งค่าข้อมูล</h1>
+                 <h1 className="text-2xl font-black tracking-tighter">Profile settings</h1>
                  <p className="text-[9px] font-black uppercase tracking-widest opacity-30">Personal Settings</p>
               </div>
               <button 
@@ -128,7 +128,7 @@ function SettingsContent() {
             {saved && (
               <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 mb-4 flex items-center gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">บันทึกข้อมูลเรียบร้อย</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">Profile updated</span>
               </motion.div>
             )}
             {error && (
@@ -149,7 +149,7 @@ function SettingsContent() {
                <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                       <label className="text-[8px] font-black uppercase tracking-widest text-[var(--text-muted)] px-1">ชื่อ</label>
+                       <label className="text-[8px] font-black uppercase tracking-widest text-[var(--text-muted)] px-1">First name</label>
                        <input 
                          type="text" 
                          value={name} 
@@ -159,7 +159,7 @@ function SettingsContent() {
                        />
                     </div>
                     <div className="space-y-1">
-                       <label className="text-[8px] font-black uppercase tracking-widest text-[var(--text-muted)] px-1">นามสกุล</label>
+                       <label className="text-[8px] font-black uppercase tracking-widest text-[var(--text-muted)] px-1">Last name</label>
                        <input 
                          type="text" 
                          value={surname} 
@@ -171,7 +171,7 @@ function SettingsContent() {
                   </div>
 
                   <div className="space-y-1">
-                     <label className="text-[8px] font-black uppercase tracking-widest text-[var(--text-muted)] px-1">รหัสพนักงาน (Employee ID)</label>
+                     <label className="text-[8px] font-black uppercase tracking-widest text-[var(--text-muted)] px-1">Employee ID</label>
                      <div className="relative">
                         <CreditCard className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)] opacity-30" />
                         <input 
@@ -185,7 +185,7 @@ function SettingsContent() {
                   </div>
 
                   <div className="space-y-1">
-                     <label className="text-[8px] font-black uppercase tracking-widest text-[var(--text-muted)] px-1">เบอร์โทรศัพท์</label>
+                     <label className="text-[8px] font-black uppercase tracking-widest text-[var(--text-muted)] px-1">Phone number</label>
                      <div className="relative">
                         <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)] opacity-30" />
                         <input 
@@ -220,7 +220,7 @@ function SettingsContent() {
               className="w-full h-14 rounded-2xl bg-[var(--accent)] text-white font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-3 transition-all disabled:opacity-50 mt-2"
             >
               {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-              {saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
+              {saving ? 'Saving...' : 'Save changes'}
             </motion.button>
           </form>
         </main>

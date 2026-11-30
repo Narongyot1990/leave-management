@@ -15,6 +15,15 @@ export const TASK_CATEGORIES: TaskCategory[] = [
   { id: 'other', label: 'อื่นๆ', icon: MoreHorizontal, color: '#64748B' },
 ];
 
-export function getTaskCategoryLabel(category: string): string {
+const ENGLISH_TASK_CATEGORIES: Record<string, string> = {
+  safety: 'Safety',
+  driving: 'Driving',
+  traffic: 'Traffic rules',
+  rules: 'Policies',
+  other: 'Other',
+};
+
+export function getTaskCategoryLabel(category: string, language: 'th' | 'en' = 'th'): string {
+  if (language === 'en') return ENGLISH_TASK_CATEGORIES[category] ?? category;
   return TASK_CATEGORIES.find((item) => item.id === category)?.label || category;
 }

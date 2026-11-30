@@ -20,7 +20,7 @@ import UserAvatar from '@/components/UserAvatar';
 import { getLeaveTypeMeta, getRecordTypeLabel, getStatusBadge } from '@/lib/leave-types';
 import { getIncomeClaimTypeMeta } from '@/lib/ot-types';
 import { getWorkDurationLabel } from '@/lib/ot-duration';
-import { formatDateThai, getLeaveDays } from '@/lib/date-utils';
+import { formatDate, getLeaveDays } from '@/lib/date-utils';
 import { exportLeaveHistoryCsv, exportOtHistoryCsv } from '@/lib/history-export';
 import type { LeaveRequestRecord } from '@/lib/app-types';
 import { useAdminSession } from '@/hooks/useAdminSession';
@@ -175,12 +175,12 @@ function AdminHistoryContent() {
       const response = await fetch(`/api/leave?${params.toString()}`);
       const data = await response.json();
       if (data.success) {
-        const exported = exportLeaveHistoryCsv(data.requests, `leave_${exportScopeLabel()}.csv`);
-        if (!exported) alert('ไม่มีข้อมูลการลาที่อนุมัติแล้วตามเงื่อนไขที่เลือก');
+        const exported = exportLeaveHistoryCsv(data.requests, `leave_${exportScopeLabel()}.csv`, 'en');
+        if (!exported) alert('No approved leave requests match the selected filters.');
       }
     } catch (err) {
       console.error(err);
-      alert('ไม่สามารถดาวน์โหลดข้อมูลได้');
+      alert('Unable to download the report.');
     } finally {
       setExportingLeave(false);
     }
@@ -194,12 +194,12 @@ function AdminHistoryContent() {
       const response = await fetch(`/api/ot?${params.toString()}`);
       const data = await response.json();
       if (data.success) {
-        const exported = exportOtHistoryCsv(data.requests, `income_${exportScopeLabel()}.csv`);
-        if (!exported) alert('ไม่มีข้อมูลรายได้พิเศษที่อนุมัติแล้วตามเงื่อนไขที่เลือก');
+        const exported = exportOtHistoryCsv(data.requests, `income_${exportScopeLabel()}.csv`, 'en');
+        if (!exported) alert('No approved extra income requests match the selected filters.');
       }
     } catch (err) {
       console.error(err);
-      alert('ไม่สามารถดาวน์โหลดข้อมูลได้');
+      alert('Unable to download the report.');
     } finally {
       setExportingOt(false);
     }
@@ -361,7 +361,7 @@ function AdminHistoryContent() {
       <Sidebar role={role} />
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
-        <PageHeader title="ประวัติทั้งหมด" backHref="/admin/home" />
+        <PageHeader title="Request history" backHref="/admin/home" />
 
         <div className="px-4 lg:px-8 py-3">
           <div className="max-w-3xl mx-auto flex flex-col gap-4">
@@ -377,14 +377,14 @@ function AdminHistoryContent() {
             {(activeTab === 'leave' || activeTab === 'ot') && (
               <motion.div initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="card p-3">
                 <label className="block text-[10px] font-black uppercase tracking-wider mb-2" style={{ color: 'var(--text-muted)' }}>
-                  เลือกพนักงาน
+                  Select an employee
                 </label>
                 <select
                   value={selectedEmployeeId}
                   onChange={(event) => setSelectedEmployeeId(event.target.value)}
                   className="input w-full"
                 >
-                  <option value="all">ทุกคน{selectedBranch !== 'all' ? `ในสาขา ${selectedBranch}` : ''}</option>
+                  <option value="all">All employees{selectedBranch !== 'all' ? ` in branch ${selectedBranch}` : ''}</option>
                   {employees.map((employee) => (
                     <option key={employee._id} value={employee._id}>
                       {getEmployeeLabel(employee)}
@@ -392,7 +392,7 @@ function AdminHistoryContent() {
                   ))}
                 </select>
                 <p className="text-[10px] mt-2" style={{ color: 'var(--text-muted)' }}>
-                  Export CSV จะดึงเฉพาะรายการที่อนุมัติแล้ว ตามสาขา/พนักงานที่เลือกไว้ด้านบน
+                  CSV exports include approved requests for the selected branch and employee.
                 </p>
                 {activeTab === 'leave' ? (
                   <button
@@ -406,7 +406,7 @@ function AdminHistoryContent() {
                     ) : (
                       <Download className="w-4 h-4" />
                     )}
-                    Export CSV (การลา)
+                    Export leave CSV
                   </button>
                 ) : (
                   <button
@@ -420,7 +420,7 @@ function AdminHistoryContent() {
                     ) : (
                       <Download className="w-4 h-4" />
                     )}
-                    Export CSV (รายได้พิเศษ)
+                    Export extra income CSV
                   </button>
                 )}
               </motion.div>
@@ -430,10 +430,10 @@ function AdminHistoryContent() {
               activeKey={activeTab}
               onChange={setActiveTab}
               options={[
-                { key: 'leave', label: `การลา (${leavePagination?.total ?? leaves.length})` },
-                { key: 'ot', label: `รายได้พิเศษ (${otPagination?.total ?? otRequests.length})` },
-                { key: 'substitute', label: `ลงแทน (${substitutes.length})` },
-                { key: 'attendance', label: `ลงเวลา (${attendance.length})` },
+                { key: 'leave', label: `Leave (${leavePagination?.total ?? leaves.length})` },
+                { key: 'ot', label: `Extra income (${otPagination?.total ?? otRequests.length})` },
+                { key: 'substitute', label: `Records on behalf of staff (${substitutes.length})` },
+                { key: 'attendance', label: `Attendance (${attendance.length})` },
               ]}
             />
 
@@ -442,8 +442,8 @@ function AdminHistoryContent() {
                 activeKey={otSubView}
                 onChange={setOtSubView}
                 options={[
-                  { key: 'list', label: 'รายการ' },
-                  { key: 'monthly', label: 'รายเดือน' },
+                  { key: 'list', label: 'List' },
+                  { key: 'monthly', label: 'Monthly' },
                 ]}
               />
             )}
@@ -453,13 +453,13 @@ function AdminHistoryContent() {
               <AdminLoadingState />
             ) : activeTab === 'leave' ? (
               leaves.length === 0 ? (
-                <AdminEmptyState icon={FileText} message="ไม่พบประวัติการลา" />
+                <AdminEmptyState icon={FileText} message="No leave records found" />
               ) : (
                 <div className="space-y-2">
                   {leaves.map((request, index) => {
-                    const meta = getLeaveTypeMeta(request.leaveType);
+                    const meta = getLeaveTypeMeta(request.leaveType, 'en');
                     const Icon = meta.icon;
-                    const badge = getStatusBadge(request.status);
+                    const badge = getStatusBadge(request.status, 'en');
 
                     return (
                       <AdminCardShell
@@ -525,7 +525,7 @@ function AdminHistoryContent() {
                           </div>
                           <div className="flex items-center gap-2 text-fluid-xs" style={{ color: 'var(--text-secondary)' }}>
                             <CalendarDays className="w-3.5 h-3.5" strokeWidth={1.5} />
-                            <span>{formatDateThai(request.startDate)} - {formatDateThai(request.endDate)} ({getLeaveDays(request.startDate, request.endDate)} วัน)</span>
+                            <span>{formatDate(request.startDate, 'en')} - {formatDate(request.endDate, 'en')} ({getLeaveDays(request.startDate, request.endDate)} days)</span>
                           </div>
                           <p className="text-fluid-xs mt-2" style={{ color: 'var(--text-secondary)' }}>{request.reason}</p>
                           {request.status === 'rejected' && request.rejectedReason && (
@@ -544,24 +544,24 @@ function AdminHistoryContent() {
                       disabled={loadingMoreLeaves}
                       className="btn btn-ghost w-full"
                     >
-                      {loadingMoreLeaves ? 'กำลังโหลด...' : `โหลดเพิ่ม (${leaves.length}/${leavePagination.total})`}
+                      {loadingMoreLeaves ? 'Loading...' : `Load more (${leaves.length}/${leavePagination.total})`}
                     </button>
                   )}
                 </div>
               )
             ) : activeTab === 'ot' && otSubView === 'monthly' ? (
               selectedEmployeeId === 'all' ? (
-                <AdminEmptyState icon={Clock} message="กรุณาเลือกพนักงานเพื่อดูรายเดือน" />
+                <AdminEmptyState icon={Clock} message="Select an employee to see their monthly history" />
               ) : (
-                <OtMonthlyView records={otMonthlyRecords} onViewPhoto={setViewingPhotoUrl} loading={otMonthlyLoading} />
+                <OtMonthlyView language="en" records={otMonthlyRecords} onViewPhoto={setViewingPhotoUrl} loading={otMonthlyLoading} />
               )
             ) : activeTab === 'ot' ? (
               otRequests.length === 0 ? (
-                <AdminEmptyState icon={Clock} message="ไม่พบประวัติรายได้พิเศษ" />
+                <AdminEmptyState icon={Clock} message="No extra income records found" />
               ) : (
                 <div className="space-y-2">
                   {otRequests.map((request, index) => {
-                    const badge = getStatusBadge(request.status);
+                    const badge = getStatusBadge(request.status, 'en');
 
                     return (
                       <AdminCardShell
@@ -608,10 +608,10 @@ function AdminHistoryContent() {
                             <div className="flex items-center gap-3">
                               <div className="flex items-center gap-2">
                                 <Clock className="w-4 h-4" style={{ color: 'var(--accent)' }} strokeWidth={1.8} />
-                                <span className="text-fluid-sm font-medium" style={{ color: 'var(--accent)' }}>{formatDateThai(request.date)}</span>
+                                <span className="text-fluid-sm font-medium" style={{ color: 'var(--accent)' }}>{formatDate(request.date, 'en')}</span>
                               </div>
                               {(() => {
-                                const typeMeta = getIncomeClaimTypeMeta(request.claimType);
+                                const typeMeta = getIncomeClaimTypeMeta(request.claimType, 'en');
                                 const TypeIcon = typeMeta.icon;
                                 return (
                                   <div className="flex items-center gap-1">
@@ -638,7 +638,7 @@ function AdminHistoryContent() {
                             )}
                           </div>
                           {(() => {
-                            const durationLabel = getWorkDurationLabel(request.startTime, request.endTime);
+                            const durationLabel = getWorkDurationLabel(request.startTime, request.endTime, 'en');
                             return durationLabel ? (
                               <p className="text-fluid-xs mt-1 font-medium" style={{ color: 'var(--accent)' }}>
                                 {request.startTime}–{request.endTime} ({durationLabel})
@@ -654,7 +654,7 @@ function AdminHistoryContent() {
                                 className="btn btn-ghost px-2.5 py-1 min-h-0 text-fluid-xs shrink-0"
                               >
                                 <ImageIcon className="w-3.5 h-3.5" />
-                                ดูภาพ
+                                View photo
                               </button>
                             )}
                           </div>
@@ -674,14 +674,14 @@ function AdminHistoryContent() {
                       disabled={loadingMoreOt}
                       className="btn btn-ghost w-full"
                     >
-                      {loadingMoreOt ? 'กำลังโหลด...' : `โหลดเพิ่ม (${otRequests.length}/${otPagination.total})`}
+                      {loadingMoreOt ? 'Loading...' : `Load more (${otRequests.length}/${otPagination.total})`}
                     </button>
                   )}
                 </div>
               )
             ) : activeTab === 'substitute' ? (
               substitutes.length === 0 ? (
-                <AdminEmptyState icon={ClipboardList} message="ไม่พบประวัติลงแทน" />
+                <AdminEmptyState icon={ClipboardList} message="No records submitted on behalf of staff" />
               ) : (
                 <div className="space-y-2">
                   {substitutes.map((record, index) => (
@@ -710,7 +710,7 @@ function AdminHistoryContent() {
                                 <span className="text-fluid-xs font-normal" style={{ color: 'var(--text-muted)' }}>({record.userId.employeeId})</span>
                               )}
                             </h3>
-                             <span className="badge badge-warning shrink-0">บันทึกแทน</span>
+                             <span className="badge badge-warning shrink-0">Submitted on behalf of staff</span>
                           </div>
                           <div className="flex items-center justify-between gap-2 mt-0.5">
                             <p className="text-fluid-xs truncate" style={{ color: 'var(--text-muted)' }}>
@@ -727,11 +727,11 @@ function AdminHistoryContent() {
                       <div className="p-4" style={{ background: 'var(--bg-inset)' }}>
                         <div className="flex items-center gap-2 mb-2">
                           <ClipboardList className="w-4 h-4" style={{ color: 'var(--warning)' }} strokeWidth={1.8} />
-                          <span className="text-fluid-sm font-medium" style={{ color: 'var(--text-primary)' }}>{getRecordTypeLabel(record.recordType)}</span>
+                          <span className="text-fluid-sm font-medium" style={{ color: 'var(--text-primary)' }}>{getRecordTypeLabel(record.recordType, 'en')}</span>
                         </div>
                         <div className="flex items-center gap-2 text-fluid-xs" style={{ color: 'var(--text-secondary)' }}>
                           <CalendarDays className="w-3.5 h-3.5" strokeWidth={1.5} />
-                          <span>{formatDateThai(record.date)}</span>
+                          <span>{formatDate(record.date, 'en')}</span>
                         </div>
                         {record.description && (
                           <p className="text-fluid-xs mt-2" style={{ color: 'var(--text-secondary)' }}>{record.description}</p>
@@ -743,7 +743,7 @@ function AdminHistoryContent() {
               )
             ) : activeTab === 'attendance' ? (
               attendance.length === 0 ? (
-                <AdminEmptyState icon={Clock} message="ไม่พบประวัติลงเวลา" />
+                <AdminEmptyState icon={Clock} message="No attendance records found" />
               ) : (
                 <div className="space-y-4">
                   {attendance.map((rec, index) => (
@@ -763,7 +763,7 @@ function AdminHistoryContent() {
                               <span className="ml-2 text-indigo-500">@{rec.branch}</span>
                             </p>
                             <p className="text-[9px] font-bold opacity-40 uppercase mt-0.5">
-                              {formatDateThai(rec.timestamp)} • {new Date(rec.timestamp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.
+                              {formatDate(rec.timestamp, 'en')} • {new Date(rec.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                             </p>
                           </div>
                         </div>
@@ -786,8 +786,8 @@ function AdminHistoryContent() {
         </div>
       </div>
 
-      <ProfileModal user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
-      <ImageViewerModal imageUrl={viewingPhotoUrl} onClose={() => setViewingPhotoUrl(null)} />
+      <ProfileModal language="en" user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
+      <ImageViewerModal language="en" imageUrl={viewingPhotoUrl} onClose={() => setViewingPhotoUrl(null)} />
       <BottomNav role={role} />
     </div>
   );
