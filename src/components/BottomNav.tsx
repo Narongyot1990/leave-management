@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { Home, CalendarDays, Rss, UserCircle, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
+import AdminBottomNav from './AdminBottomNav';
 
 interface NavItem {
   icon: React.ElementType;
@@ -25,20 +26,16 @@ const leaderNav: NavItem[] = [
   { icon: UserCircle, label: 'Profile', href: '/leader/settings?view=profile' },
 ];
 
-const adminNav: NavItem[] = [
-  { icon: Home, label: 'Home', href: '/admin/home' },
-  { icon: CalendarDays, label: 'Calendar', href: '/dashboard' },
-  { icon: Rss, label: 'Activity', href: '/admin/car-wash' },
-  { icon: UserCircle, label: 'Profile', href: '/admin/settings?view=profile' },
-];
-
 export default function BottomNav({ role }: { role: 'driver' | 'leader' | 'admin' }) {
+  if (role === 'admin') return <AdminBottomNav />;
+  return <StandardBottomNav role={role} />;
+}
+
+function StandardBottomNav({ role }: { role: 'driver' | 'leader' }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  let items = driverNav;
-  if (role === 'admin') items = adminNav;
-  else if (role === 'leader') items = leaderNav;
+  const items = role === 'leader' ? leaderNav : driverNav;
 
   return (
     <nav
@@ -51,7 +48,6 @@ export default function BottomNav({ role }: { role: 'driver' | 'leader' | 'admin
             pathname === item.href ||
             (item.href !== '/home' &&
               item.href !== '/leader/home' &&
-              item.href !== '/admin/home' &&
               pathname.startsWith(item.href));
           const Icon = item.icon;
 

@@ -1,70 +1,48 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CheckSquare, Users, Clock, Timer, CalendarDays, ClipboardCheck, MapPin, User, Shield, LogOut, ChevronRight, MessageSquare } from 'lucide-react';
+import { ChevronRight, LogOut } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
+import PageHeader from '@/components/PageHeader';
 import Sidebar from '@/components/Sidebar';
 import ThemeToggle from '@/components/ThemeToggle';
+import { useAdminSession } from '@/hooks/useAdminSession';
 import { usePusherMulti } from '@/hooks/usePusher';
-import { useBranches } from '@/hooks/useBranches';
 import { performLogout } from '@/lib/logout';
 
-interface AdminSessionUser {
-  id: string;
-  role: 'admin';
-  name?: string;
-}
-
-interface MenuCardProps {
-  label: string;
-  icon: React.ElementType;
-  href: string;
-  color: string;
-  horizontal?: boolean;
-  badge?: number;
+interface PendingCounts {
+  pendingLeaves?: number;
+  pendingOt?: number;
+  pendingDrivers?: number;
+  pendingCorrections?: number;
 }
 
 export default function AdminHomePage() {
   const router = useRouter();
-  const { branches, loading: branchesLoading } = useBranches();
-  const [user, setUser] = useState<AdminSessionUser | null>(null);
-  const [counts, setCounts] = useState({
-    pendingLeaves: 0,
-    pendingOt: 0,
-    pendingDrivers: 0,
-    totalLeaders: 0,
-    pendingCorrections: 0,
-  });
+  const { user } = useAdminSession();
+  const userId = user?.id;
+  const [counts, setCounts] = useState<PendingCounts | null>(null);
+  const [countsError, setCountsError] = useState(false);
 
-  const fetchCounts = useCallback(async () => {
-    try {
-      const res = await fetch('/api/counts?type=all');
-      const data = await res.json();
-      if (data.success) {
+  const fetchCounts = useCallback(() => {
+    return fetch('/api/counts?type=all')
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok || !data.success || !data.counts) {
+          setCountsError(true);
+          return;
+        }
         setCounts(data.counts);
-      }
-    } catch { /* ignore */ }
+        setCountsError(false);
+      })
+      .catch(() => setCountsError(true));
   }, []);
 
   useEffect(() => {
-    const fetchMe = async () => {
-      try {
-        const res = await fetch('/api/auth/me');
-        const data = await res.json();
-        if (data.success && data.user.role === 'admin') {
-          setUser(data.user);
-          fetchCounts();
-        } else {
-          router.push('/login');
-        }
-      } catch {
-        router.push('/login');
-      }
-    };
-    fetchMe();
-  }, [router, fetchCounts]);
+    if (userId) void fetchCounts();
+  }, [userId, fetchCounts]);
 
   usePusherMulti([
     { channel: 'leave-requests', bindings: [
@@ -83,158 +61,63 @@ export default function AdminHomePage() {
   ], !!user);
 
   const handleLogout = async () => {
-    if (!confirm('Log out?')) return;
-    const path = await performLogout('admin');
-    router.push(path);
+    if (!confirm('Sign out?')) return;
+    router.push(await performLogout('admin'));
   };
 
   if (!user) return null;
 
-  const stats = [
-    { val: branchesLoading ? '-' : branches.length, label: 'Branches', color: 'var(--info)' },
-    { val: counts.totalLeaders, label: 'Leaders', color: 'var(--success)' },
-    { val: counts.pendingLeaves, label: 'Leave requests', color: 'var(--accent)' },
-    { val: counts.pendingDrivers, label: 'Pending approval', color: 'var(--warning)' },
-    { val: counts.pendingCorrections || 0, label: 'Time corrections', color: 'var(--amber-500)' },
-  ];
+  const pendingWork = [
+    { label: 'Leave requests', count: counts?.pendingLeaves ?? 0, href: '/admin/approve' },
+    { label: 'Extra income requests', count: counts?.pendingOt ?? 0, href: '/admin/approve-ot' },
+    { label: 'Time corrections', count: counts?.pendingCorrections ?? 0, href: '/admin/attendance/corrections' },
+    { label: 'Staff accounts awaiting approval', count: counts?.pendingDrivers ?? 0, href: '/admin/drivers?status=pending' },
+  ].filter(item => item.count > 0);
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)' }}>
+    <div className="min-h-dvh bg-[var(--bg-base)]">
       <Sidebar role="admin" />
-
-      <div className="lg:pl-[240px] flex-1 flex flex-col min-h-0 bg-[var(--bg-inset)]/30">
-        {/* Very Compact Admin Header */}
-        <header className="px-4 pt-3 pb-1 border-b border-[var(--border)] bg-[var(--bg-surface)] mt-1 mx-2 rounded-2xl md:mx-4">
-          <div className="max-w-2xl mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center text-white shadow-md">
-                <Shield className="w-5 h-5" />
-              </div>
-              <div className="hidden sm:block">
-                <h1 className="text-[14px] font-black tracking-tighter leading-none">ADMIN CONSOLE</h1>
-                <p className="text-[8px] font-black uppercase tracking-[0.2em] opacity-30 mt-0.5">Unified System</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
+      <div className="lg:pl-[240px] pb-[calc(3.5rem+env(safe-area-inset-bottom)+1rem)] lg:pb-6">
+        <PageHeader
+          title="Home"
+          rightContent={
+            <div className="flex items-center gap-2 lg:hidden">
               <ThemeToggle />
-              <button
-                onClick={() => router.push('/admin/settings')}
-                className="w-8 h-8 rounded-lg flex items-center justify-center border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:bg-[var(--bg-inset)] transition-colors"
-                title="Profile"
-              >
-                <User className="w-4 h-4" />
-              </button>
-              <button 
-                onClick={handleLogout}
-                className="w-8 h-8 rounded-lg flex items-center justify-center border border-[var(--border)] bg-[var(--bg-surface)] text-rose-500 hover:bg-rose-500/5 transition-colors"
-                title="Log out"
-              >
-                <LogOut className="w-4 h-4" />
+              <button type="button" onClick={handleLogout} aria-label="Sign out" className="btn-ghost flex size-11 items-center justify-center rounded-lg">
+                <LogOut size={19} aria-hidden="true" />
               </button>
             </div>
-          </div>
-        </header>
-
-        <main className="flex-1 overflow-y-auto custom-scrollbar px-3 py-3">
-          <div className="max-w-2xl mx-auto space-y-4">
-
-            {/* Stats: 5 items in 1 row - Compact */}
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-              {stats.map((s) => (
-                <div key={s.label} className="card p-1.5 text-center border-b-2 bg-[var(--bg-surface)]" style={{ borderBottomColor: s.color }}>
-                  <p className="text-base font-black leading-none" style={{ color: s.color }}>{s.val}</p>
-                  <p className="text-[7px] uppercase font-bold mt-1 tracking-tighter opacity-40 leading-none">{s.label}</p>
-                </div>
-              ))}
-            </motion.div>
-
-            {/* Categorized Menu - More Compact */}
-            <div className="space-y-4 pb-4">
-              {/* Category 1: Attendance */}
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 px-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
-                  <h3 className="text-[10px] font-black uppercase tracking-widest opacity-30">Monitoring</h3>
-                </div>
-                <motion.button
-                  whileTap={{ scale: 0.99 }}
-                  onClick={() => router.push('/admin/attendance')}
-                  className="w-full card p-3 flex items-center gap-3 cursor-pointer group hover:border-[var(--accent)]/30 transition-all shadow-sm bg-[var(--bg-surface)]"
-                >
-                  <div className="w-9 h-9 rounded-xl bg-[var(--accent)]/10 flex items-center justify-center text-[var(--accent)]">
-                    <Clock className="w-5 h-5" />
-                  </div>
-                  <div className="text-left">
-                    <p className="text-[14px] font-black leading-tight">Timeline Monitor</p>
-                    <p className="text-[8px] font-bold opacity-30 uppercase tracking-widest leading-none">Real-time Advanced System</p>
-                  </div>
-                  <div className="ml-auto w-6 h-6 rounded-lg bg-[var(--bg-inset)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <ChevronRight className="w-3.5 h-3.5 text-muted" />
-                  </div>
-                </motion.button>
+          }
+        />
+        <main className="mx-auto max-w-3xl px-4 py-4 lg:px-6">
+          <section aria-labelledby="pending-work-title">
+            <h2 id="pending-work-title" className="mb-2 text-sm font-semibold">Needs Attention</h2>
+            {countsError ? (
+              <div className="flex items-center gap-3 text-sm text-[var(--text-muted)]">
+                <p>Unable to load pending work.</p>
+                <button type="button" onClick={fetchCounts} className="btn btn-ghost">Retry</button>
               </div>
-
-              {/* Category 2: Management */}
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 px-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  <h3 className="text-[10px] font-black uppercase tracking-widest opacity-30">Operations</h3>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                  <MenuCard label="Leave approvals" icon={CheckSquare} href="/admin/approve" color="var(--success)" />
-                  <MenuCard label="Extra income approvals" icon={Timer} href="/admin/approve-ot" color="var(--success)" badge={counts.pendingOt} />
-                  <MenuCard label="Time corrections" icon={MessageSquare} href="/admin/attendance/corrections" color="var(--amber-500)" badge={counts.pendingCorrections} />
-                  <MenuCard label="History" icon={Clock} href="/admin/history" color="var(--text-muted)" />
-                  <MenuCard label="Staff" icon={Users} href="/admin/drivers" color="var(--accent)" />
-                  <MenuCard label="Task assignment" icon={ClipboardCheck} href="/admin/tasks" color="var(--info)" />
-                </div>
-              </div>
-
-              {/* Category 3: System */}
-               <div className="space-y-2">
-                <div className="flex items-center gap-2 px-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-                  <h3 className="text-[10px] font-black uppercase tracking-widest opacity-30">Infrastructure</h3>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <MenuCard label="Analytics" icon={CalendarDays} href="/dashboard" color="var(--warning)" />
-                  <MenuCard label="Branches" icon={MapPin} href="/admin/branches" color="var(--info)" />
-                  <MenuCard label="Settings" icon={User} href="/admin/settings" color="var(--text-muted)" />
-                </div>
-              </div>
-            </div>
-
-          </div>
+            ) : !counts ? (
+              <p role="status" className="text-sm text-[var(--text-muted)]">Loading pending work…</p>
+            ) : pendingWork.length === 0 ? (
+              <p className="text-sm text-[var(--text-muted)]">No items need attention.</p>
+            ) : (
+              <ul className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-surface)]">
+                {pendingWork.map(item => (
+                  <li key={item.href}>
+                    <Link href={item.href} className="flex min-h-12 items-center gap-3 px-3 py-2 text-sm hover:bg-[var(--bg-inset)]">
+                      <span className="min-w-0 flex-1 font-medium">{item.label}</span>
+                      <span className="badge badge-warning">{item.count}</span>
+                      <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-[var(--text-muted)]" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </main>
       </div>
-
-      <div className="lg:hidden">
-        <BottomNav role="admin" />
-      </div>
+      <BottomNav role="admin" />
     </div>
   );
 }
-
-function MenuCard({ label, icon: Icon, href, color, horizontal, badge = 0 }: MenuCardProps) {
-  const router = useRouter();
-  return (
-    <motion.button
-      whileTap={{ scale: 0.96 }}
-      onClick={() => router.push(href)}
-      className={`card p-2 flex ${horizontal ? 'items-center gap-3' : 'flex-col items-center gap-1.5'} cursor-pointer group transition-all min-h-[72px] justify-center relative`}
-    >
-      {badge > 0 && (
-         <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[8px] font-black flex items-center justify-center shadow-lg border-2 border-[var(--bg-surface)]">
-            {badge > 9 ? '9+' : badge}
-         </div>
-      )}
-      <div className="w-8 h-8 rounded-lg bg-[var(--bg-inset)] flex items-center justify-center group-hover:bg-[var(--bg-surface)] transition-colors shrink-0">
-        <Icon className="w-4 h-4" style={{ color }} strokeWidth={2.5} />
-      </div>
-      <div className={horizontal ? 'text-left' : 'text-center'}>
-        <p className="text-[10px] font-black tracking-tighter leading-none" style={{ color: 'var(--text-primary)' }}>{label}</p>
-      </div>
-    </motion.button>
-  );
-}
-

@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState, useCallback, Suspense } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Users, Trash2, X, CheckCircle2, AlertCircle, PhoneCall, MessageCircle, Shield, ChevronRight, MapPin, User, CalendarDays } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import AdminBranchFilter from '@/components/AdminBranchFilter';
+import AdminTabChips from '@/components/AdminTabChips';
 import AdminCardShell from '@/components/AdminCardShell';
 import AdminModalShell from '@/components/AdminModalShell';
 import { AdminEmptyState, AdminLoadingState } from '@/components/AdminPageStates';
@@ -52,7 +54,19 @@ function DriverManagementContent() {
   const role: Personnel['role'] = 'admin';
   const [allPersonnel, setAllPersonnel] = useState<Personnel[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab ] = useState<'all' | 'pending' | 'active'>('all');
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const status = searchParams.get('status');
+  const activeTab = status === 'pending' || status === 'active' ? status : 'all';
+
+  function changeStatus(nextStatus: 'all' | 'pending' | 'active') {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextStatus === 'all') params.delete('status');
+    else params.set('status', nextStatus);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
   const [selectedPersonnel, setSelectedPersonnel] = useState<Personnel | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -271,7 +285,7 @@ function DriverManagementContent() {
       <Sidebar role={role} />
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
-        <PageHeader title="Staff management" subtitle="Add, edit, and activate staff accounts" backHref="/admin/home" />
+        <PageHeader title="Staff" backHref="/admin/home" />
 
         <div className="px-4 lg:px-8 py-3">
           <div className="max-w-3xl mx-auto flex flex-col gap-4">
@@ -285,48 +299,18 @@ function DriverManagementContent() {
           />
         </motion.div>
 
-        {/* Stats - Clickable */}
-        <div className="grid grid-cols-3 gap-3">
-          <button
-            onClick={() => setActiveTab('all')}
-            className="text-center p-2.5 rounded-[var(--radius-md)] transition-all"
-            style={{ 
-              background: activeTab === 'all' ? 'var(--accent)' : 'var(--bg-inset)',
-              boxShadow: activeTab === 'all' ? 'var(--shadow-accent)' : 'none'
-            }}
-          >
-            <p className="text-fluid-lg font-extrabold" style={{ color: activeTab === 'all' ? 'white' : 'var(--accent)' }}>{allPersonnel.length}</p>
-            <p className="text-fluid-xs" style={{ color: activeTab === 'all' ? 'white' : 'var(--text-muted)' }}>All</p>
-          </button>
-          <button
-            onClick={() => setActiveTab('pending')}
-            className="text-center p-2.5 rounded-[var(--radius-md)] transition-all"
-            style={{ 
-              background: activeTab === 'pending' ? 'var(--warning)' : 'var(--bg-inset)',
-              boxShadow: activeTab === 'pending' ? '0 4px 12px rgba(245,158,11,0.3)' : 'none'
-            }}
-          >
-            <p className="text-fluid-lg font-extrabold" style={{ color: activeTab === 'pending' ? 'white' : 'var(--warning)' }}>
-              {personnelList.filter(d => d.status === 'pending').length}
-            </p>
-            <p className="text-fluid-xs" style={{ color: activeTab === 'pending' ? 'white' : 'var(--text-muted)' }}>Pending confirmation</p>
-          </button>
-          <button
-            onClick={() => setActiveTab('active')}
-            className="text-center p-2.5 rounded-[var(--radius-md)] transition-all"
-            style={{ 
-              background: activeTab === 'active' ? 'var(--success)' : 'var(--bg-inset)',
-              boxShadow: activeTab === 'active' ? '0 4px 12px rgba(5,150,105,0.3)' : 'none'
-            }}
-          >
-            <p className="text-fluid-lg font-extrabold" style={{ color: activeTab === 'active' ? 'white' : 'var(--success)' }}>
-              {personnelList.filter(d => d.status === 'active').length}
-            </p>
-            <p className="text-fluid-xs" style={{ color: activeTab === 'active' ? 'white' : 'var(--text-muted)' }}>Active</p>
-          </button>
-        </div>
+        <AdminTabChips
+          compact
+          activeKey={activeTab}
+          onChange={changeStatus}
+          options={[
+            { key: 'all', label: `All (${allPersonnel.length})` },
+            { key: 'pending', label: `Pending (${allPersonnel.filter(person => person.status === 'pending').length})` },
+            { key: 'active', label: `Active (${allPersonnel.filter(person => person.status === 'active').length})` },
+          ]}
+        />
 
-        <div className="overflow-y-auto" style={{ maxHeight: 'calc(100vh - 280px)' }}>
+        <div>
           {loading ? (
             <AdminLoadingState className="py-12" />
           ) : personnelList.length === 0 ? (

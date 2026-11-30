@@ -3,6 +3,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bell, Inbox, CheckCheck } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
+import AdminSectionTabs from '@/components/AdminSectionTabs';
+import { approvalViews } from '@/lib/admin-navigation';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import AdminBranchFilter from '@/components/AdminBranchFilter';
@@ -199,39 +201,42 @@ export default function AdminApproveOtPage() {
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
         <PageHeader
-          title="Extra income approvals"
+          title="Approvals"
           backHref="/admin/home"
           rightContent={
             <span className="badge badge-accent">{requests.length} requests</span>
           }
         />
+        <AdminSectionTabs views={approvalViews} />
 
         <div className="px-4 lg:px-8 py-3">
           <div className="max-w-3xl mx-auto space-y-4">
-            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+            <div className="flex min-w-0 items-center justify-between gap-1.5">
               <AdminBranchFilter
                 selectedBranch={selectedBranch}
                 onSelectBranch={setSelectedBranch}
                 branchCodes={(branchesLoading ? [] : branches).map((b) => b.code)}
+                className="w-28 shrink-0"
               />
-            </motion.div>
 
-            {requests.length > 0 && (
-              <button
-                onClick={handleApproveAll}
-                disabled={batchLoading}
-                className="btn btn-primary w-full text-fluid-sm font-semibold disabled:opacity-50"
-              >
-                {batchLoading ? (
-                  <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                ) : (
-                  <>
-                    <CheckCheck className="w-4 h-4" />
-                    Approve all ({requests.length})
-                  </>
-                )}
-              </button>
-            )}
+              {requests.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleApproveAll}
+                  disabled={batchLoading}
+                  className="inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50"
+                >
+                  {batchLoading ? (
+                    <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                  ) : (
+                    <>
+                      <CheckCheck className="w-4 h-4" />
+                      Approve all ({requests.length})
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
 
             {loading ? (
               <AdminLoadingState />

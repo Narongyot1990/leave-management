@@ -12,13 +12,13 @@ import {
   Car,
   Rss,
   Contact2,
-  MapPin,
   Navigation,
   History as HistoryIcon,
   CalendarDays,
-  ClipboardList,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import Link from 'next/link';
+import { adminNavigation, isAdminNavigationActive } from '@/lib/admin-navigation';
 import ThemeToggle from './ThemeToggle';
 import { performLogout } from '@/lib/logout';
 
@@ -31,7 +31,7 @@ interface NavItem {
 export default function Sidebar({ role }: { role: 'driver' | 'leader' | 'admin' }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [counts, setCounts] = useState({ pendingLeaves: 0, pendingDrivers: 0 });
+  const [counts, setCounts] = useState({ pendingLeaves: 0, pendingDrivers: 0, pendingOt: 0 });
 
   const driverNavItems: NavItem[] = [
     { icon: FileText, label: 'Leave Request', href: '/leave' },
@@ -53,18 +53,6 @@ export default function Sidebar({ role }: { role: 'driver' | 'leader' | 'admin' 
     { icon: User, label: 'Settings', href: '/leader/settings' },
   ];
 
-  const adminNavItems: NavItem[] = [
-    { icon: CheckSquare, label: 'Approve Requests', href: '/admin/approve' },
-    { icon: Clock, label: 'Attendance Audit', href: '/admin/attendance' },
-    { icon: MapPin, label: 'Branch Management', href: '/admin/branches' },
-    { icon: Users, label: 'All Staff', href: '/admin/drivers' },
-    { icon: ClipboardList, label: 'Global History', href: '/admin/history' },
-    { icon: FileText, label: 'Task Assignment', href: '/admin/tasks' },
-    { icon: Rss, label: 'Moments', href: '/admin/car-wash' },
-    { icon: CalendarDays, label: 'Dashboard', href: '/dashboard' },
-    { icon: User, label: 'System Settings', href: '/admin/settings' },
-  ];
-
   useEffect(() => {
     if (role !== 'leader' && role !== 'admin') return;
     const fetchCounts = async () => {
@@ -83,11 +71,13 @@ export default function Sidebar({ role }: { role: 'driver' | 'leader' | 'admin' 
   }, [role]);
 
   let items = driverNavItems;
-  if (role === 'admin') items = adminNavItems;
+  if (role === 'admin') items = [...adminNavigation];
   else if (role === 'leader') items = leaderNavItems;
 
   const getBadge = (href: string) => {
-    if (href.includes('approve')) return counts.pendingLeaves;
+    if (href.endsWith('/approve')) {
+      return (counts.pendingLeaves ?? 0) + (role === 'admin' ? (counts.pendingOt ?? 0) : 0);
+    }
     if (href.includes('drivers')) return counts.pendingDrivers;
     return 0;
   };
@@ -97,30 +87,50 @@ export default function Sidebar({ role }: { role: 'driver' | 'leader' | 'admin' 
       className="hidden lg:flex fixed left-0 top-0 bottom-0 w-[240px] flex-col z-40"
       style={{ background: 'var(--bg-surface)', borderRight: '1px solid var(--border)' }}
     >
-      <div className="flex items-center gap-3 px-5 h-16" style={{ borderBottom: '1px solid var(--border)' }}>
-        <div
-          className="w-8 h-8 rounded-[var(--radius-sm)] flex items-center justify-center font-bold text-white text-sm"
-          style={{ background: 'var(--accent)' }}
+      {role === 'admin' ? (
+        <Link
+          href="/admin/home"
+          aria-label="Admin Home"
+          className="flex h-16 shrink-0 items-center gap-3 border-b border-[var(--border)] px-4"
         >
-          {role === 'admin' ? 'ADM' : 'ITL'}
+          <span
+            aria-hidden="true"
+            className="size-[42px] shrink-0 rounded-full bg-white bg-no-repeat"
+            style={{
+              backgroundImage: "url('/brand/fls-logo-source.jpg')",
+              backgroundSize: '131px 67px',
+              backgroundPosition: '-7px -7px',
+            }}
+          />
+          <span className="min-w-0">
+            <span className="block text-base font-semibold leading-tight text-[#006cb3] [.dark_&]:text-sky-300">FLS Transport</span>
+            <span className="block text-xs leading-tight text-[var(--text-muted)]">Leave Management</span>
+          </span>
+        </Link>
+      ) : (
+        <div className="flex h-16 items-center gap-3 border-b border-[var(--border)] px-5">
+          <div className="flex size-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] text-sm font-bold text-white">
+            ITL
+          </div>
+          <div>
+            <p className="text-sm font-bold text-[var(--text-primary)]">ITL Leave</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Leave Management</p>
+          </div>
         </div>
-        <div>
-          <p className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>ITL Leave</p>
-          <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            {role === 'admin' ? 'Admin Console' : 'Leave Management'}
-          </p>
-        </div>
-      </div>
+      )}
 
-      <nav className="flex-1 py-4 px-3 space-y-1.5 overflow-y-auto">
+      <nav className={`flex-1 overflow-y-auto px-3 ${role === 'admin' ? 'space-y-0.5 py-2' : 'space-y-1.5 py-4'}`}>
         {items.map((item) => {
-          const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+          const isActive = role === 'admin'
+            ? isAdminNavigationActive(pathname, item.href)
+            : pathname === item.href || pathname.startsWith(item.href + '/');
           const Icon = item.icon;
           const badge = getBadge(item.href);
 
           return (
             <motion.button
               key={item.href}
+              aria-current={isActive ? 'page' : undefined}
               whileTap={{ scale: 0.97 }}
               onClick={() => router.push(item.href)}
               className="w-full flex items-center justify-between px-3 min-h-[44px] rounded-[var(--radius-md)] text-left transition-all text-sm group"

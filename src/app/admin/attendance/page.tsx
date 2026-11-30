@@ -1,8 +1,11 @@
 'use client';
 import { useEffect, useState, useCallback, useMemo, useRef, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, Users, ChevronLeft, ChevronRight, History as HistoryIcon, ZoomIn, ZoomOut, RotateCcw, AlertTriangle, CalendarDays, Link, Unlink, LayoutGrid, Calendar } from 'lucide-react';
+import { Users, ChevronLeft, ChevronRight, History as HistoryIcon, ZoomIn, ZoomOut, RotateCcw, AlertTriangle, CalendarDays, Link, Unlink, LayoutGrid, Calendar } from 'lucide-react';
 import Sidebar from '@/components/Sidebar';
+import PageHeader from '@/components/PageHeader';
+import AdminSectionTabs from '@/components/AdminSectionTabs';
+import { attendanceViews } from '@/lib/admin-navigation';
 import UserAvatar from '@/components/UserAvatar';
 import { usePusher } from '@/hooks/usePusher';
 import BottomNav from '@/components/BottomNav';
@@ -294,51 +297,47 @@ function AttendanceMonitorContent() {
   const isZoomMax = zoomValue === TIMELINE_CONFIG.ZOOM.MAX;
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)' }}>
+    <div className="h-dvh flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)' }}>
       <Sidebar role="admin" />
 
       <div className="lg:pl-[240px] flex-1 flex flex-col min-h-0">
 
-        {/* ========== HEADER ========== */}
-        <header className="px-3 md:px-5 py-2.5 flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg-surface)] sticky top-0 z-30 shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center">
-              <Clock className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-[14px] md:text-[16px] font-black tracking-tighter leading-none">TIMELINE MONITOR</h1>
-                <span className="text-[7px] font-black uppercase tracking-widest opacity-30 px-1.5 py-0.5 rounded bg-[var(--bg-inset)] border border-[var(--border)] hidden sm:inline">v5.1</span>
-              </div>
-              <p className="text-[8px] font-bold opacity-25 uppercase tracking-widest mt-0.5 hidden sm:block">Premium Management Suite</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 md:gap-3">
-            <div className="flex items-center bg-[var(--bg-inset)] rounded-xl p-0.5 border border-[var(--border)]">
-              <button onClick={() => handleZoomChange(zoomValue - 1)} disabled={isZoomMin}
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-20">
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              {TIMELINE_CONFIG.ZOOM.LABELS.map((lbl, idx) => (
-                <button key={lbl} onClick={() => handleZoomChange(idx)}
-                  className={`w-7 h-7 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all ${zoomValue === idx
-                    ? 'bg-[var(--accent)] text-white shadow-sm' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>
-                  {lbl}
+        <PageHeader
+          title="Attendance"
+          backHref="/admin/home"
+          rightContent={
+            <div className="flex items-center gap-2 md:gap-3">
+              <div className="flex items-center bg-[var(--bg-inset)] rounded-xl p-0.5 border border-[var(--border)]">
+                <button aria-label="Zoom out" onClick={() => handleZoomChange(zoomValue - 1)} disabled={isZoomMin}
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-20">
+                  <ZoomOut className="w-3.5 h-3.5" />
                 </button>
-              ))}
-              <button onClick={() => handleZoomChange(zoomValue + 1)} disabled={isZoomMax}
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-20">
-                <ZoomIn className="w-3.5 h-3.5" />
+                <span className="px-1 text-xs font-semibold sm:hidden" aria-label={`Zoom level: ${zoomLevel}`}>
+                  {TIMELINE_CONFIG.ZOOM.LABELS[zoomValue]}
+                </span>
+                {TIMELINE_CONFIG.ZOOM.LABELS.map((lbl, idx) => (
+                  <button key={lbl} onClick={() => handleZoomChange(idx)}
+                    aria-label={`Zoom to ${TIMELINE_CONFIG.ZOOM.LEVELS[idx]}`}
+                    aria-pressed={zoomValue === idx}
+                    className={`hidden sm:block w-7 h-7 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all ${zoomValue === idx
+                      ? 'bg-[var(--accent)] text-white shadow-sm' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>
+                    {lbl}
+                  </button>
+                ))}
+                <button aria-label="Zoom in" onClick={() => handleZoomChange(zoomValue + 1)} disabled={isZoomMax}
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-20">
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <button aria-label="Recent attendance" aria-expanded={isHistoryExpanded} onClick={() => setIsHistoryExpanded(!isHistoryExpanded)}
+                className="w-8 h-8 rounded-lg bg-[var(--bg-inset)] border border-[var(--border)] flex items-center justify-center text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors">
+                <HistoryIcon className={`w-4 h-4 transition-transform ${isHistoryExpanded ? 'rotate-180' : ''}`} />
               </button>
             </div>
-
-            <button onClick={() => setIsHistoryExpanded(!isHistoryExpanded)}
-              className="w-8 h-8 rounded-lg bg-[var(--bg-inset)] border border-[var(--border)] flex items-center justify-center text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors">
-              <HistoryIcon className={`w-4 h-4 transition-transform ${isHistoryExpanded ? 'rotate-180' : ''}`} />
-            </button>
-          </div>
-        </header>
+          }
+        />
+        <AdminSectionTabs views={attendanceViews} />
 
         {/* ========== FILTER BAR ========== */}
         <div className="px-3 md:px-5 py-1.5 flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg-inset)]/40 shrink-0">

@@ -1,10 +1,13 @@
 'use client';
 
+import { adminToolbarField } from './AdminToolbar';
+
 interface AdminBranchFilterProps {
   selectedBranch: string;
   onSelectBranch: (branch: string) => void;
   branchCodes: string[];
   allLabel?: string;
+  className?: string;
 }
 
 export default function AdminBranchFilter({
@@ -12,32 +15,17 @@ export default function AdminBranchFilter({
   onSelectBranch,
   branchCodes,
   allLabel = 'All branches',
+  className = 'max-w-full',
 }: AdminBranchFilterProps) {
   return (
-    <div className="flex overflow-x-auto pb-2 gap-2 scrollbar-hide">
-      <button
-        onClick={() => onSelectBranch('all')}
-        className={`px-4 py-2 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
-          selectedBranch === 'all'
-            ? 'bg-accent text-white shadow-lg shadow-accent/20'
-            : 'bg-surface text-muted border border-border'
-        }`}
-      >
-        {allLabel}
-      </button>
-      {branchCodes.map((code) => (
-        <button
-          key={code}
-          onClick={() => onSelectBranch(code)}
-          className={`px-4 py-2 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
-            selectedBranch === code
-              ? 'bg-accent text-white shadow-lg shadow-accent/20'
-              : 'bg-surface text-muted border border-border'
-          }`}
-        >
-          Branch {code}
-        </button>
-      ))}
-    </div>
+    <select
+      aria-label="Branch"
+      value={selectedBranch}
+      onChange={event => onSelectBranch(event.target.value)}
+      className={`${adminToolbarField} ${className}`}
+    >
+      <option value="all">{allLabel}</option>
+      {branchCodes.map(code => <option key={code} value={code}>{code}</option>)}
+    </select>
   );
 }

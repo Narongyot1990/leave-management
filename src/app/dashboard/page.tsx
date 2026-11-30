@@ -335,8 +335,8 @@ function DashboardContent() {
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
       <PageHeader
-        title="Dashboard"
-        backHref="/home"
+        title={role === 'admin' ? 'Calendar' : 'Dashboard'}
+        backHref={role === 'admin' ? '/admin/home' : '/home'}
         rightContent={
           <div className="flex items-center gap-2">
             <button

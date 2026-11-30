@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Plus, Trash2, Edit2, X, Save, Search, Navigation, Target } from 'lucide-react';
+import { MapPin, Plus, Trash2, Edit2, X, Save, Navigation, Target } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import PageHeader from '@/components/PageHeader';
 import Sidebar from '@/components/Sidebar';
+import { AdminToolbarSearch } from '@/components/AdminToolbar';
+import BottomNav from '@/components/BottomNav';
 import { useBranches, Branch } from '@/hooks/useBranches';
 import { useToast } from '@/components/Toast';
 
@@ -165,29 +167,20 @@ export default function AdminBranchesPage() {
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)' }}>
       <Sidebar role="admin" />
-      <div className="lg:pl-[240px] pb-6">
-        <PageHeader title="Branch management" subtitle="Set branch locations and check-in boundaries" backHref="/admin/home" />
+      <div className="lg:pl-[240px] pb-[calc(3.5rem+env(safe-area-inset-bottom)+1rem)] lg:pb-6">
+        <PageHeader title="Branches" backHref="/admin/home" />
 
         <div className="px-4 lg:px-8 py-3">
           <div className="max-w-4xl mx-auto space-y-4">
             
-            {/* Header Actions */}
-            <div className="flex flex-col md:flex-row gap-3 justify-between items-stretch">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
-                <input 
-                  type="text" 
-                  placeholder="Search branches..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="input w-full pl-10 h-10 text-sm"
-                />
-              </div>
-              <button 
+            <div className="flex items-center gap-1.5">
+              <AdminToolbarSearch label="Search branches" placeholder="Search branches" value={searchTerm} onChange={setSearchTerm} />
+              <button
+                type="button"
                 onClick={startAdd}
-                className="btn btn-primary h-10 px-6 flex items-center gap-2 font-bold whitespace-nowrap"
+                className="inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-white hover:brightness-95"
               >
-                <Plus className="w-4 h-4" /> Add branch
+                <Plus className="size-4" aria-hidden="true" /> Add branch
               </button>
             </div>
 
@@ -403,6 +396,7 @@ export default function AdminBranchesPage() {
           </div>
         </div>
       </div>
+      <BottomNav role="admin" />
     </div>
   );
 }

@@ -3,12 +3,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useEffect, useState, useCallback, Suspense } from 'react';
-import { motion } from 'framer-motion';
 import { useSearchParams } from 'next/navigation';
 import { FileText, ClipboardList, CalendarDays, Phone, Clock, ImageIcon, Download } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
+import { adminToolbarField } from '@/components/AdminToolbar';
 import AdminBranchFilter from '@/components/AdminBranchFilter';
 import AdminCardShell from '@/components/AdminCardShell';
 import AdminTabChips from '@/components/AdminTabChips';
@@ -356,77 +356,35 @@ function AdminHistoryContent() {
     return null;
   }
 
+  const canExport = activeTab === 'leave' || activeTab === 'ot';
+  const isExporting = activeTab === 'leave' ? exportingLeave : exportingOt;
+
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)' }}>
       <Sidebar role={role} />
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
-        <PageHeader title="Request history" backHref="/admin/home" />
+        <PageHeader
+          title="History"
+          backHref="/admin/home"
+          rightContent={canExport && (
+            <button
+              type="button"
+              onClick={activeTab === 'leave' ? handleExportLeave : handleExportOt}
+              disabled={isExporting}
+              title="Export approved requests"
+              className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 text-sm font-medium disabled:opacity-50"
+            >
+              {isExporting ? <span className="size-4 rounded-full border-2 border-current border-t-transparent animate-spin" /> : <Download className="size-4" aria-hidden="true" />}
+              <span>{isExporting ? 'Exporting…' : 'Export CSV'}<span className="sr-only"> (approved only)</span></span>
+            </button>
+          )}
+        />
 
         <div className="px-4 lg:px-8 py-3">
-          <div className="max-w-3xl mx-auto flex flex-col gap-4">
-
-            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
-              <AdminBranchFilter
-                selectedBranch={selectedBranch}
-                onSelectBranch={handleBranchSelect}
-                branchCodes={BRANCHES}
-              />
-            </motion.div>
-
-            {(activeTab === 'leave' || activeTab === 'ot') && (
-              <motion.div initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="card p-3">
-                <label className="block text-[10px] font-black uppercase tracking-wider mb-2" style={{ color: 'var(--text-muted)' }}>
-                  Select an employee
-                </label>
-                <select
-                  value={selectedEmployeeId}
-                  onChange={(event) => setSelectedEmployeeId(event.target.value)}
-                  className="input w-full"
-                >
-                  <option value="all">All employees{selectedBranch !== 'all' ? ` in branch ${selectedBranch}` : ''}</option>
-                  {employees.map((employee) => (
-                    <option key={employee._id} value={employee._id}>
-                      {getEmployeeLabel(employee)}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[10px] mt-2" style={{ color: 'var(--text-muted)' }}>
-                  CSV exports include approved requests for the selected branch and employee.
-                </p>
-                {activeTab === 'leave' ? (
-                  <button
-                    type="button"
-                    onClick={handleExportLeave}
-                    disabled={exportingLeave}
-                    className="btn btn-secondary w-full mt-2 text-fluid-sm"
-                  >
-                    {exportingLeave ? (
-                      <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
-                    ) : (
-                      <Download className="w-4 h-4" />
-                    )}
-                    Export leave CSV
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleExportOt}
-                    disabled={exportingOt}
-                    className="btn btn-secondary w-full mt-2 text-fluid-sm"
-                  >
-                    {exportingOt ? (
-                      <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
-                    ) : (
-                      <Download className="w-4 h-4" />
-                    )}
-                    Export extra income CSV
-                  </button>
-                )}
-              </motion.div>
-            )}
-
+          <div className="max-w-3xl mx-auto flex min-w-0 flex-col gap-3">
             <AdminTabChips
+              compact
               activeKey={activeTab}
               onChange={setActiveTab}
               options={[
@@ -437,16 +395,40 @@ function AdminHistoryContent() {
               ]}
             />
 
-            {activeTab === 'ot' && (
-              <AdminTabChips
-                activeKey={otSubView}
-                onChange={setOtSubView}
-                options={[
-                  { key: 'list', label: 'List' },
-                  { key: 'monthly', label: 'Monthly' },
-                ]}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <AdminBranchFilter
+                selectedBranch={selectedBranch}
+                onSelectBranch={handleBranchSelect}
+                branchCodes={BRANCHES}
+                className="w-28 shrink-0"
               />
-            )}
+              {canExport && (
+                <select
+                  aria-label="Employee"
+                  value={selectedEmployeeId}
+                  onChange={event => setSelectedEmployeeId(event.target.value)}
+                  className={`${adminToolbarField} flex-1 sm:max-w-56`}
+                >
+                  <option value="all">All employees</option>
+                  {employees.map(employee => (
+                    <option key={employee._id} value={employee._id}>{getEmployeeLabel(employee)}</option>
+                  ))}
+                </select>
+              )}
+              {activeTab === 'ot' && (
+                <div className="basis-full sm:basis-auto">
+                  <AdminTabChips
+                    compact
+                    activeKey={otSubView}
+                    onChange={setOtSubView}
+                    options={[
+                      { key: 'list', label: 'List' },
+                      { key: 'monthly', label: 'Monthly' },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
 
             <div className="overflow-y-auto" style={{ maxHeight: 'calc(100vh - 240px)' }}>
             {loading ? (

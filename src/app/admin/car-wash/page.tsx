@@ -12,7 +12,7 @@ import AdminCarWashStats from '@/components/AdminCarWashStats';
 import AdminCarWashFiltersPanel from '@/components/AdminCarWashFiltersPanel';
 import {
   AdminCarWashFilterToggleButton,
-  AdminCarWashActivityTypeTabs,
+  AdminCarWashActivityTypeFilter,
 } from '@/components/AdminCarWashHeaderControls';
 import AdminCarWashActivityCard from '@/components/AdminCarWashActivityCard';
 import { useAdminSession } from '@/hooks/useAdminSession';
@@ -90,32 +90,23 @@ export default function AdminCarWashPage() {
       <Sidebar role="admin" />
 
       <div className="lg:pl-[240px] pb-[72px] lg:pb-6">
-        <PageHeader
-          title="Moments"
-          backHref="/admin/home"
-          rightContent={
-            <AdminCarWashFilterToggleButton
-              hasFilters={hasFilters}
-              open={showFilters}
-              onToggle={toggleFilters}
+        <PageHeader title="Moments" backHref="/admin/home" />
+
+        <div className="px-4 pt-2 lg:px-8">
+          <div
+            className="relative mx-auto flex max-w-2xl items-center justify-between gap-1.5"
+            onKeyDown={event => {
+              if (event.key === 'Escape' && showFilters) {
+                toggleFilters();
+                event.currentTarget.querySelector<HTMLButtonElement>('[aria-controls="activity-filters"]')?.focus();
+              }
+            }}
+          >
+            <AdminCarWashActivityTypeFilter
+              filterActivityType={filterActivityType}
+              onChangeFilterActivityType={setFilterActivityType}
             />
-          }
-        />
-
-        <AdminCarWashActivityTypeTabs
-          filterActivityType={filterActivityType}
-          onChangeFilterActivityType={setFilterActivityType}
-        />
-
-        <div className="px-4 lg:px-8 py-3">
-          <div className="max-w-2xl mx-auto flex flex-col gap-4">
-            <AdminCarWashStats
-              todayCount={todayCount}
-              weekCount={weekCount}
-              monthCount={monthCount}
-              approvedCount={markedCount}
-            />
-
+            <AdminCarWashFilterToggleButton hasFilters={hasFilters} open={showFilters} onToggle={toggleFilters} />
             <AdminCarWashFiltersPanel
               open={showFilters}
               drivers={drivers}
@@ -127,6 +118,17 @@ export default function AdminCarWashPage() {
               onStartDateChange={setStartDate}
               onEndDateChange={setEndDate}
               onClearFilters={clearFilters}
+            />
+          </div>
+        </div>
+
+        <div className="px-4 lg:px-8 py-3">
+          <div className="max-w-2xl mx-auto flex flex-col gap-4">
+            <AdminCarWashStats
+              todayCount={todayCount}
+              weekCount={weekCount}
+              monthCount={monthCount}
+              approvedCount={markedCount}
             />
 
             {loading ? (

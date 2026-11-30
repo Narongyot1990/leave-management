@@ -1,63 +1,46 @@
 'use client';
 
 import { Filter } from 'lucide-react';
+import { adminToolbarField } from './AdminToolbar';
 
 const ACTIVITY_TYPE_OPTIONS = [
-  { key: '', label: 'All' },
+  { key: '', label: 'All activities' },
   { key: 'car-wash', label: 'Car wash' },
 ];
 
-interface AdminCarWashFilterToggleButtonProps {
+export function AdminCarWashFilterToggleButton({ hasFilters, open, onToggle }: {
   hasFilters: boolean;
   open: boolean;
   onToggle: () => void;
-}
-
-export function AdminCarWashFilterToggleButton({
-  hasFilters,
-  open,
-  onToggle,
-}: AdminCarWashFilterToggleButtonProps) {
+}) {
   return (
     <button
+      type="button"
       onClick={onToggle}
-      className="btn btn-secondary text-fluid-xs flex items-center gap-1.5"
+      aria-expanded={open}
+      aria-controls="activity-filters"
+      className={`${adminToolbarField} inline-flex shrink-0 items-center gap-1.5 font-medium`}
       style={hasFilters || open ? { background: 'var(--accent-light)', color: 'var(--accent)', borderColor: 'var(--accent)' } : {}}
     >
-      <Filter className="w-3.5 h-3.5" />
+      <Filter className="size-4" aria-hidden="true" />
       Filters
-      {hasFilters && <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--accent)' }} />}
+      {hasFilters && <span className="size-1.5 rounded-full bg-[var(--accent)]" aria-label="Filters active" />}
     </button>
   );
 }
 
-interface AdminCarWashActivityTypeTabsProps {
+export function AdminCarWashActivityTypeFilter({ filterActivityType, onChangeFilterActivityType }: {
   filterActivityType: string;
   onChangeFilterActivityType: (value: string) => void;
-}
-
-export function AdminCarWashActivityTypeTabs({
-  filterActivityType,
-  onChangeFilterActivityType,
-}: AdminCarWashActivityTypeTabsProps) {
+}) {
   return (
-    <div className="px-4 lg:px-8 pt-2 pb-1">
-      <div className="max-w-2xl mx-auto flex gap-2 overflow-x-auto no-scrollbar">
-        {ACTIVITY_TYPE_OPTIONS.map((option) => (
-          <button
-            key={option.key}
-            onClick={() => onChangeFilterActivityType(option.key)}
-            className="shrink-0 px-3.5 py-1.5 rounded-full text-fluid-xs font-medium transition-colors"
-            style={{
-              background: filterActivityType === option.key ? 'var(--accent)' : 'var(--bg-surface)',
-              color: filterActivityType === option.key ? '#fff' : 'var(--text-secondary)',
-              border: filterActivityType === option.key ? 'none' : '1px solid var(--border)',
-            }}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </div>
+    <select
+      aria-label="Activity type"
+      value={filterActivityType}
+      onChange={event => onChangeFilterActivityType(event.target.value)}
+      className={adminToolbarField}
+    >
+      {ACTIVITY_TYPE_OPTIONS.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
+    </select>
   );
 }
