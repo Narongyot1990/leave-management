@@ -11,15 +11,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const authResult = requireAuth(request);
     if ('error' in authResult) return authResult.error;
     const { role } = authResult.payload;
-    if (role !== 'admin' && role !== 'leader') {
+    if (role !== 'admin') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     const body = await request.json();
-    console.log(`PUT Shift Template [${id}] Body:`, body);
     const { name, startHour, startMinute, endHour, endMinute, color } = body;
     await dbConnect();
-    const shift = await ShiftTemplate.findByIdAndUpdate(
-      id,
+    const shift = await ShiftTemplate.findOneAndUpdate(
+      { _id: id, branch: null, archived: { $ne: true } },
       { name, startHour: Number(startHour), startMinute: Number(startMinute ?? 0), endHour: Number(endHour), endMinute: Number(endMinute ?? 0), color },
       { new: true }
     );
@@ -37,11 +36,11 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const authResult = requireAuth(request);
     if ('error' in authResult) return authResult.error;
     const { role } = authResult.payload;
-    if (role !== 'admin' && role !== 'leader') {
+    if (role !== 'admin') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     await dbConnect();
-    await ShiftTemplate.findByIdAndDelete(id);
+    await ShiftTemplate.updateOne({ _id: id, branch: null }, { $set: { archived: true } });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('DELETE Shift Error:', error);

@@ -7,6 +7,7 @@ export const adminNavigation = [
   { href: '/admin/home', label: 'Home', icon: Home },
   { href: '/admin/approve', label: 'Approvals', icon: CheckSquare },
   { href: '/admin/attendance', label: 'Attendance', icon: Clock },
+  { href: '/admin/shift-planner', label: 'Shift Planner', icon: CalendarDays },
   { href: '/admin/drivers', label: 'Staff', icon: Users },
   { href: '/admin/history', label: 'History', icon: ClipboardList },
   { href: '/dashboard', label: 'Calendar', icon: CalendarDays },

@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { CheckSquare, Users, Clock, CalendarDays, Settings, LogOut, LayoutGrid, ClipboardList, Info, ClipboardCheck } from 'lucide-react';
+import Link from 'next/link';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -138,6 +139,11 @@ export default function LeaderHomePage() {
                    <p className="text-[10px] font-bold opacity-40 uppercase tracking-widest">Attendance Clocking</p>
                  </div>
                </motion.button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Link href="/leader/shift-planner" className="btn btn-primary min-h-11"><CalendarDays size={16} /> จัดตารางกะ</Link>
+              <Link href="/leader/my-schedule" className="btn btn-ghost min-h-11">ตารางกะของฉัน</Link>
             </div>
 
             {/* Section 2: Management */}

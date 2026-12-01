@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiHandler } from "@/lib/api-utils";
-import { badRequest } from "@/lib/api-errors";
+import { badRequest, forbidden } from "@/lib/api-errors";
 import { UpsertWorkScheduleSchema, WorkScheduleQuerySchema } from "@/lib/validations/ops.schema";
 import { WorkScheduleService } from "@/services/ops.domain";
 
@@ -13,7 +13,8 @@ export const GET = apiHandler(async ({ req, payload }) => {
 
   const { searchParams } = new URL(req.url);
   const query = WorkScheduleQuerySchema.parse(Object.fromEntries(searchParams));
-  const schedules = await WorkScheduleService.list(query);
+  if (payload.role !== 'admin' && query.userId && query.userId !== payload.userId) throw forbidden();
+  const schedules = await WorkScheduleService.list(payload.role === 'admin' ? query : { ...query, userId: payload.userId });
   return NextResponse.json({ success: true, schedules });
 });
 
@@ -26,4 +27,4 @@ export const POST = apiHandler(async ({ req, payload }) => {
   const input = UpsertWorkScheduleSchema.parse(body);
   const schedule = await WorkScheduleService.upsert(payload, input);
   return NextResponse.json({ success: true, schedule });
-}, { allowedRoles: ["leader", "admin"] });
+}, { requireAuth: true, allowedRoles: ["admin"] });
