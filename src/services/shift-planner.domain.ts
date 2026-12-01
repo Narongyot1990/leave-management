@@ -3,9 +3,10 @@ import { z } from 'zod';
 import { badRequest, conflict, forbidden, notFound } from '@/lib/api-errors';
 import type { TokenPayload } from '@/lib/jwt-auth';
 import {
-  cellKey, equalCell, isShift, leaveOn, mondayOf, moveDate, plannerRange, scheduleConflict,
+  cellKey, equalCell, isShift, leaveOn, mondayOf, moveDate, plannerRange, scheduleConflict, toShift,
   type PlannerLeave, type PlannerPeriod, type PlannerPerson, type PlannerShift, type PlannerTemplate, type PlannerWeek, type ShiftCell,
 } from '@/lib/shift-planner';
+import { standardShiftTemplates } from '@/lib/shift-planner-presets';
 import type { plannerPublish, plannerTemplate } from '@/lib/validations/shift-planner.schema';
 import { Leader } from '@/models/Leader';
 import { LeaveRequest } from '@/models/LeaveRequest';
@@ -159,8 +160,9 @@ export class ShiftPlannerService {
     return {
       actorId: actor.userId, branch, branches, people, leave,
       shifts: readShifts(schedules, from, through),
-      templates: templates.filter(template => actor.role === 'admin' || templateRoles(template).includes('driver'))
-        .map(template => serializeTemplate(actor, branch, template)),
+      templates: [...standardShiftTemplates, ...templates
+        .filter(template => actor.role === 'admin' || templateRoles(template).includes('driver'))
+        .map(template => serializeTemplate(actor, branch, template))],
     };
   }
 
@@ -245,11 +247,14 @@ export class ShiftPlannerService {
       }
       const templates = await ShiftTemplate.find({ _id: { $in: [...proposedIds] } }).session(session).lean();
       const byId = new Map(templates.map(template => [String(template._id), template]));
+      const standardById = new Map(standardShiftTemplates.map(template => [template.id, toShift(template)]));
       for (const changes of changesByPerson.values()) {
         for (const change of changes) {
           let reason: string | undefined = leaveOn(leave, change) && change.after ? 'approvedLeave'
             : scheduleConflict(change, change.after, cell => proposed.get(cellKey(cell)) ?? null, leave);
           if (!reason && isShift(change.after)) {
+            const standard = standardById.get(change.after.shiftTemplateId);
+            if (standard && !equalCell(standard, change.after)) reason = 'templateScope';
             const template = byId.get(change.after.shiftTemplateId);
             if (template && ((!templateRoles(template).includes(targets.get(change.userId)!.role))
               || (template.branch && normalizeBranch(template.branch) !== branch))) reason = 'templateScope';

@@ -1,5 +1,6 @@
+import { standardShiftTemplates } from './shift-planner-presets';
 import { describe, expect, it } from 'vitest';
-import { adjacentPlannerPeriod, cellKey, mondayOf, plannerRange, previewAssignments, scheduleConflict, shiftTime, type ShiftCell } from './shift-planner';
+import { adjacentPlannerPeriod, cellKey, mondayOf, plannerRange, previewAssignments, scheduleConflict, shiftInterval, shiftTime, toShift, type ShiftCell } from './shift-planner';
 
 const userId = 'driver-1';
 const night = {
@@ -17,6 +18,15 @@ describe('Shift Planner', () => {
     expect(plannerRange('2028-02-16', 'month')).toEqual({ start: '2028-02-01', end: '2028-02-29', days: 29 });
     expect(adjacentPlannerPeriod('2026-12-01', 'month', 1)).toBe('2027-01-01');
     expect(adjacentPlannerPeriod('2026-12-28', 'twoWeeks', -1)).toBe('2026-12-14');
+  });
+
+  it('provides different colors and preserves the requested overnight duration', () => {
+    const [ds, ns] = standardShiftTemplates.map(toShift);
+    expect(shiftTime(ds)).toBe('07:00–19:00');
+    expect(shiftTime(ns)).toBe('09:00–07:00 +1');
+    expect(ns.color).not.toBe(ds.color);
+    const { from, to } = shiftInterval('2026-12-31', ns);
+    expect((to - from) / 3_600_000).toBe(22);
   });
 
   it('skips approved leave and existing assignments when applying a range', () => {
