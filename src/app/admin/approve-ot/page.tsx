@@ -286,7 +286,7 @@ export default function AdminApproveOtPage() {
         )}
       </AnimatePresence>
 
-      <ProfileModal language="en" user={profileUser} open={showProfile} onClose={closeProfile} />
+      <ProfileModal canViewHistory language="en" user={profileUser} open={showProfile} onClose={closeProfile} />
       <BottomNav role={role} />
     </div>
   );

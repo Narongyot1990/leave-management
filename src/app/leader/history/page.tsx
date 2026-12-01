@@ -828,7 +828,7 @@ function LeaderHistoryContent() {
         </div>
       </div>
 
-      <ProfileModal user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
+      <ProfileModal canViewHistory user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
       <ImageViewerModal imageUrl={viewingPhotoUrl} onClose={() => setViewingPhotoUrl(null)} />
       <BottomNav role="leader" />
     </div>

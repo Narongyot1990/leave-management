@@ -31,3 +31,11 @@ export function otMatchesDateKey(otDate: string | Date, dateKey: string) {
 export function otInMonth(otDate: string | Date, year: number, month: number) {
   return toDateKey(otDate).startsWith(`${year}-${padDatePart(month + 1)}`);
 }
+
+export function leaveDaysInYear(startDate: string, endDate: string, year: number) {
+  const start = [toDateKey(startDate), year + '-01-01'].sort()[1];
+  const end = [toDateKey(endDate), year + '-12-31'].sort()[0];
+  if (start > end) return 0;
+  const elapsed = Date.parse(end) - Date.parse(start);
+  return Number.isFinite(elapsed) ? elapsed / 86_400_000 + 1 : 0;
+}

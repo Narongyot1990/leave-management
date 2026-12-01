@@ -21,6 +21,10 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    if (userId !== authResult.payload.userId) {
+      return NextResponse.json({ error: 'You can only update your own profile' }, { status: 403 });
+    }
+
     await dbConnect();
 
     const updateData: mongoose.UpdateQuery<IUser> = {};

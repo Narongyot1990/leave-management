@@ -200,7 +200,7 @@ export default function AdminCarWashPage() {
       />
 
       <LikesPopup language="en" likes={likesPopupData} open={showLikesPopup} onClose={closeLikesPopup} />
-      <ProfileModal language="en" user={profileUser} open={showProfile} onClose={closeProfile} />
+      <ProfileModal canViewHistory language="en" user={profileUser} open={showProfile} onClose={closeProfile} />
       <BottomNav role="admin" />
     </div>
   );

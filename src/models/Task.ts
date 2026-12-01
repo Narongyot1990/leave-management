@@ -1,5 +1,7 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 
+import type { ReviewAnswer } from '@/lib/task-answer-review';
+
 export const TASK_BRANCH_CODES = ['AYA', 'CBI', 'KSN', 'RA2', 'BBT'] as const;
 export const TASK_STATUSES = ['active', 'closed'] as const;
 
@@ -16,6 +18,7 @@ export interface ITaskSubmission {
   score: number;
   total: number;
   submittedAt: Date;
+  answerReview?: ReviewAnswer[];
 }
 
 export interface ITask extends Document {
@@ -59,6 +62,17 @@ const TaskSubmissionSchema = new Schema<ITaskSubmission>(
     score: { type: Number, required: true, min: 0 },
     total: { type: Number, required: true, min: 0 },
     submittedAt: { type: Date, default: Date.now },
+    answerReview: {
+      type: [new Schema<ReviewAnswer>({
+        question: { type: String, required: true },
+        selected: { type: String, default: null },
+        correct: { type: String, required: true },
+        isCorrect: { type: Boolean, required: true },
+        hint: String,
+      }, { _id: false })],
+      default: undefined,
+      select: false,
+    },
   },
   { _id: true }
 );

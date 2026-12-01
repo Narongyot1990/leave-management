@@ -1,3 +1,4 @@
+import { reviewAnswers, type AnswerReview } from "@/lib/task-answer-review";
 import mongoose, { type QueryFilter } from "mongoose";
 import { forbidden, notFound, badRequest, conflict } from "@/lib/api-errors";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
@@ -13,6 +14,7 @@ import type {
   SubmitTaskInput,
   TaskListQueryInput,
   TaskScoresQueryInput,
+  TaskReviewQueryInput,
   UpdateTaskInput,
 } from "@/lib/validations/task.schema";
 
@@ -54,6 +56,7 @@ type ScoreSummary = {
     percentage: number;
     submittedAt: string;
   }>;
+  history?: (ScoreSummary["recentScores"][number] & { taskId: string })[];
 };
 
 class TaskRepository {
@@ -108,6 +111,13 @@ class TaskRepository {
     }).select("title category submissions").lean();
 
     return tasks.map(mapTask);
+  }
+
+  async findSubmissionForReview(taskId: string, userId: string) {
+    return Task.findOne({ _id: taskId, "submissions.userId": userId })
+      .select("questions submissions.$")
+      .schemaLevelProjections(false)
+      .lean();
   }
 }
 
@@ -186,13 +196,9 @@ export class TasksService {
       throw badRequest("Task is closed");
     }
 
-    let score = 0;
-    const total = task.questions.length;
-    task.questions.forEach((question, index) => {
-      if (input.answers[index] === question.correctIndex) {
-        score += 1;
-      }
-    });
+    const answerReview = reviewAnswers(task.questions, input.answers);
+    const total = answerReview.length;
+    const score = answerReview.filter(answer => answer.isCorrect).length;
 
     task.submissions.push({
       userId: new mongoose.Types.ObjectId(input.userId),
@@ -200,6 +206,7 @@ export class TasksService {
       score,
       total,
       submittedAt: new Date(),
+      answerReview,
     } as ITaskSubmission);
 
     await task.save();
@@ -212,7 +219,7 @@ export class TasksService {
       total,
     });
 
-    return { task: mapTask(task.toObject()), score, total };
+    return { task: mapTask(task.toObject({ useProjection: true })), score, total };
   }
 
   static async update(actor: TaskActor, id: string, input: UpdateTaskInput) {
@@ -259,7 +266,7 @@ export class TasksService {
     let totalQuestions = 0;
     let completedTasks = 0;
     const categoryScores: ScoreSummary["categoryScores"] = {};
-    const recentScores: ScoreSummary["recentScores"] = [];
+    const history: NonNullable<ScoreSummary["history"]> = [];
 
     for (const task of tasks) {
       const submission = task.submissions.find((entry) => resolveSubmissionUserId(entry.userId) === query.userId);
@@ -280,7 +287,8 @@ export class TasksService {
       categoryScores[category].total += submission.total;
       categoryScores[category].count += 1;
 
-      recentScores.push({
+      history.push({
+        taskId: task._id,
         title: task.title,
         category,
         score: submission.score,
@@ -290,7 +298,7 @@ export class TasksService {
       });
     }
 
-    recentScores.sort((left, right) => new Date(right.submittedAt).getTime() - new Date(left.submittedAt).getTime());
+    history.sort((left, right) => new Date(right.submittedAt).getTime() - new Date(left.submittedAt).getTime());
 
     const overallPercentage = totalQuestions > 0 ? Math.round((totalScore / totalQuestions) * 100) : 0;
     const level = getKnowledgeLevel(overallPercentage);
@@ -304,8 +312,27 @@ export class TasksService {
       knowledgeLevelTh: level.knowledgeLevelTh,
       levelColor: level.levelColor,
       categoryScores,
-      recentScores: recentScores.slice(0, 5),
+      recentScores: history.slice(0, 5).map(({ title, category, score, total, percentage, submittedAt }) => (
+        { title, category, score, total, percentage, submittedAt }
+      )),
+      ...(query.includeHistory === "true" ? { history } : {}),
     } satisfies ScoreSummary;
+  }
+
+  static async getAnswerReview(actor: TaskActor, query: TaskReviewQueryInput): Promise<AnswerReview> {
+    if (actor.role === "driver" && actor.userId !== query.userId) {
+      throw forbidden("Drivers can only review their own answers");
+    }
+    const task = await repository.findSubmissionForReview(query.taskId, query.userId);
+    const submission = task?.submissions[0];
+    if (!task || !submission) throw notFound("Submission not found");
+    if (submission.answerReview) return { source: "submission", questions: submission.answerReview };
+
+    const questions = reviewAnswers(task.questions, submission.answers);
+    if (questions.length !== submission.total || questions.filter(answer => answer.isCorrect).length !== submission.score) {
+      return { source: "unavailable", questions: [] };
+    }
+    return { source: "current", questions };
   }
 }
 

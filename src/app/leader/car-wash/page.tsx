@@ -963,7 +963,7 @@ export default function LeaderCarWashPage() {
       </AnimatePresence>
 
       <LikesPopup likes={likesPopupData} open={showLikesPopup} onClose={() => setShowLikesPopup(false)} />
-      <ProfileModal user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
+      <ProfileModal canViewHistory user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
       <BottomNav role="leader" />
     </div>
   );

@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, ExternalLink } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import DriverProfile from '@/components/DriverProfile';
+import { useAccountLanguage } from '@/components/LanguageProvider';
+import type { AppLanguage } from '@/lib/language';
 
 export interface ProfileUser {
   id: string;
@@ -26,120 +27,75 @@ export interface ProfileUser {
 }
 
 interface ProfileModalProps {
-  language?: 'th' | 'en';
+  language?: AppLanguage;
+  canViewHistory?: boolean;
   user: ProfileUser | null;
   open: boolean;
   onClose: () => void;
 }
 
-export default function ProfileModal({ user, open, onClose, language = 'th' }: ProfileModalProps) {
-  const [fullUser, setFullUser] = useState<ProfileUser | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!open || !(user?._id || user?.id)) {
-      setFullUser(null);
-      return;
-    }
-
-    const fetchUser = async () => {
-      setLoading(true);
-      try {
-        const userId = user.id || user._id;
-        // approvedCount (car-wash) and OT/income summary are fetched by
-        // DriverProfile itself now, for any userId it's given.
-        const userRes = await fetch(`/api/users/${userId}`);
-        const userData = await userRes.json();
-        if (userData.success && userData.user) {
-          setFullUser({ ...userData.user, id: userData.user._id });
-        } else {
-          setFullUser({ ...user, id: userId as string });
-        }
-      } catch {
-        setFullUser(user);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchUser();
-  }, [open, user]);
-
-  // Handle escape key
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (open) {
-      document.addEventListener('keydown', handleEsc);
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      document.removeEventListener('keydown', handleEsc);
-      document.body.style.overflow = '';
-    };
-  }, [open, onClose]);
-
+export default function ProfileModal({ user, open, onClose, language: fallback = 'th', canViewHistory = false }: ProfileModalProps) {
+  const language = useAccountLanguage()?.language ?? fallback;
   if (!open || !user) return null;
+  return <ProfileScreen key={user.id || user._id} user={user} onClose={onClose} language={language} canViewHistory={canViewHistory} />;
+}
 
-  const displayUser = fullUser || user;
+function ProfileScreen({ user, onClose, language, canViewHistory }: {
+  user: ProfileUser; onClose: () => void; language: AppLanguage; canViewHistory: boolean;
+}) {
+  const userId = user.id || user._id;
+  const [loaded, setLoaded] = useState<{ user?: ProfileUser } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const english = language === 'en';
+  const title = english ? 'Driver profile' : 'โปรไฟล์พนักงานขับรถ';
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    const previousOverflow = document.body.style.overflow;
+    element.showModal();
+    document.body.style.overflow = 'hidden';
+    return () => {
+      element.close();
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    fetch('/api/users/' + encodeURIComponent(userId), { signal: controller.signal, cache: 'no-store' })
+      .then(async response => {
+        const data = await response.json();
+        if (!controller.signal.aborted) {
+          setLoaded(response.ok && data.success && data.user ? { user: { ...data.user, id: userId } } : {});
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoaded({});
+      });
+    return () => controller.abort();
+  }, [userId]);
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[60]"
-            style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)' }}
-            onClick={onClose}
-          />
-          
-          {/* Modal */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="fixed inset-0 z-[70] flex items-center justify-center p-4 pointer-events-none"
-          >
-            <div 
-              className="w-full max-w-4xl max-h-[90vh] overflow-hidden relative rounded-[24px] shadow-2xl pointer-events-auto"
-              style={{ background: 'var(--bg-base)' }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Close Button - Outside */}
-              <button
-                onClick={onClose}
-                className="absolute top-4 right-4 z-50 w-10 h-10 rounded-full flex items-center justify-center transition-all hover:scale-110"
-                style={{ background: 'var(--bg-inset)', color: 'var(--text-muted)' }}
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              {loading ? (
-                <div className="h-[500px] flex items-center justify-center">
-                  <div className="flex flex-col items-center gap-3">
-                    <div 
-                      className="w-10 h-10 rounded-full border-4 animate-spin" 
-                      style={{ borderColor: 'var(--border)', borderTopColor: 'var(--accent)' }} 
-                    />
-                    <p style={{ color: 'var(--text-muted)' }}>{language === 'en' ? 'Loading...' : 'กำลังโหลด...'}</p>
-                  </div>
-                </div>
-              ) : (
-                <div className="h-full overflow-y-auto">
-                  <DriverProfile language={language} user={displayUser} isMe={false} />
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    <dialog ref={dialog} aria-label={title} lang={language}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-[var(--bg-base)] p-0 text-[var(--text-primary)]">
+      <div className="flex h-full flex-col">
+        <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-surface)] pt-[env(safe-area-inset-top)]">
+          <div className="mx-auto flex min-h-12 w-full max-w-4xl items-center gap-2 px-4 sm:px-6">
+            <button type="button" onClick={onClose} className="inline-flex min-h-11 items-center gap-1.5 pr-2 text-sm font-medium text-[var(--accent)]">
+              <ArrowLeft size={18} aria-hidden="true" /> {english ? 'Back' : 'กลับ'}
+            </button>
+            <span className="text-sm font-semibold">{title}</span>
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+          {userId && !loaded
+            ? <p role="status" className="p-4 text-center text-sm text-[var(--text-muted)]">{english ? 'Loading…' : 'กำลังโหลด…'}</p>
+            : <DriverProfile user={loaded?.user ?? user} language={language} canViewHistory={canViewHistory} />}
+        </div>
+      </div>
+    </dialog>
   );
 }

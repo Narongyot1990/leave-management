@@ -750,7 +750,7 @@ function DashboardContent() {
         )}
       </AnimatePresence>
 
-      <ProfileModal language={language} user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
+      <ProfileModal canViewHistory={role === 'admin' || role === 'leader'} language={language} user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
       </div>
       <BottomNav role={role} />
     </div>

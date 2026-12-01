@@ -768,7 +768,7 @@ function AdminHistoryContent() {
         </div>
       </div>
 
-      <ProfileModal language="en" user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
+      <ProfileModal canViewHistory language="en" user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
       <ImageViewerModal language="en" imageUrl={viewingPhotoUrl} onClose={() => setViewingPhotoUrl(null)} />
       <BottomNav role={role} />
     </div>

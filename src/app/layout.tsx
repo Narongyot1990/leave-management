@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import LanguageProvider from "@/components/LanguageProvider";
 import ThemeProvider from "@/components/ThemeProvider";
 import GlobalBackground from "@/components/GlobalBackground";
 import { ToastProvider } from "@/components/Toast";
@@ -49,7 +50,7 @@ export default function RootLayout({
           <GlobalBackground />
           <ToastProvider>
             <div className="min-h-screen">
-              {children}
+              <LanguageProvider>{children}</LanguageProvider>
             </div>
           </ToastProvider>
         </ThemeProvider>

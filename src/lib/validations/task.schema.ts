@@ -61,7 +61,15 @@ export const TaskPatchSchema = z.discriminatedUnion("action", [
 
 export const TaskScoresQuerySchema = z.object({
   userId: objectIdString,
+  includeHistory: z.enum(["true", "false"]).optional(),
 });
+
+export const TaskReviewQuerySchema = z.object({
+  userId: objectIdString,
+  taskId: objectIdString,
+});
+
+export type TaskReviewQueryInput = z.infer<typeof TaskReviewQuerySchema>;
 
 export type TaskListQueryInput = z.infer<typeof TaskListQuerySchema>;
 export type CreateTaskInput = z.infer<typeof CreateTaskSchema>;
