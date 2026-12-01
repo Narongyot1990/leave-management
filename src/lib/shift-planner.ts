@@ -20,9 +20,12 @@ export type PlannerShift = CellLocation & { value: Exclude<ShiftCell, null> };
 export type PlannerTemplate = Omit<IWorkScheduleEntry, 'date' | 'shiftName' | 'shiftTemplateId'> & {
   id: string; name: string; branch?: string; roles: PlannerRole[]; editable: boolean; version: string;
 };
+export type DriverGroup = { id: string; name: string; driverIds: string[] };
+export type DriverGroups = { version: number; groups: DriverGroup[] };
 export type PlannerWeek = {
   actorId: string; branch: string; branches: string[]; people: PlannerPerson[];
   shifts: PlannerShift[]; leave: PlannerLeave[]; templates: PlannerTemplate[];
+  driverGroups: DriverGroups;
 };
 export type ShiftConflict = 'approvedLeave' | 'existingShift' | 'overlap' | 'templateScope';
 

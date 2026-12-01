@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, History, MoveRight, X } from 'lucide-react';
+import { CheckCheck, ChevronLeft, ChevronRight, FileDiff, MoveRight, X } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import { useAccountLanguage } from '@/components/LanguageProvider';
@@ -65,7 +65,8 @@ export default function PersonalSchedule({ role }: { role: 'driver' | 'leader' }
   const [month, setMonth] = useState(() => plannerRange(today, 'month').start);
   const [selected, setSelected] = useState<string>();
   const [historyDate, setHistoryDate] = useState<string>();
-  const [seenError, setSeenError] = useState<string>();
+  const [seenError, setSeenError] = useState<{ key: string; date?: string }>();
+  const [acknowledgingMonth, setAcknowledgingMonth] = useState(false);
   const historyDialog = useRef<HTMLDialogElement>(null);
   const [retry, setRetry] = useState(0);
   const key = month + '/' + retry;
@@ -107,15 +108,20 @@ export default function PersonalSchedule({ role }: { role: 'driver' | 'leader' }
     return hasLeave(date) ? t('Approved leave', 'ลาอนุมัติแล้ว') : shiftLabel(value, t);
   };
 
-  async function markSeen(date: string) {
-    const unread = changes.filter(change => change.date === date && !change.seen);
+  async function markSeen(date?: string) {
+    const unread = changes.filter(change => (!date || change.date === date) && !change.seen);
     if (!unread.length) return;
     setSeenError(undefined);
+    if (!date) setAcknowledgingMonth(true);
+    const latestByDay = new Map<string, string>();
+    for (const change of unread) {
+      if (!latestByDay.has(change.date)) latestByDay.set(change.date, change.id);
+    }
     try {
       await plannerRequest('/api/shift-planner', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ throughId: unread[0].id }),
+        body: JSON.stringify(date ? { throughId: unread[0].id } : { throughIds: [...latestByDay.values()] }),
       });
       const ids = new Set(unread.map(change => change.id));
       setResult(current => {
@@ -126,7 +132,9 @@ export default function PersonalSchedule({ role }: { role: 'driver' | 'leader' }
         } };
       });
     } catch {
-      setSeenError(date);
+      setSeenError({ key, date });
+    } finally {
+      if (!date) setAcknowledgingMonth(false);
     }
   }
 
@@ -149,6 +157,18 @@ export default function PersonalSchedule({ role }: { role: 'driver' | 'leader' }
             <button className={layout.button} onClick={() => showMonth(plannerRange(bangkokToday(), 'month').start)}>{t('Today', 'วันนี้')}</button>
           </div>
           {data ? <>
+            {changes.length > 0 && <div className={styles.acknowledgeBar}>
+              <span role="status">{unreadDates.size
+                ? t(unreadDates.size + (unreadDates.size === 1 ? ' unread day' : ' unread days'), 'ยังไม่รับทราบ ' + unreadDates.size + ' วัน')
+                : t('All changes acknowledged', 'รับทราบการเปลี่ยนกะทั้งหมดแล้ว')}</span>
+              <button type="button" className={layout.button + ' ' + styles.acknowledge}
+                disabled={!unreadDates.size || acknowledgingMonth} onClick={() => void markSeen()}>
+                <CheckCheck size={15} aria-hidden="true" />{t('Acknowledge all', 'รับทราบทั้งเดือน')}
+              </button>
+            </div>}
+            {seenError?.key === key && !seenError.date && <p className={styles.historyNote} role="alert">
+              {t('Could not acknowledge these changes. Try again.', 'บันทึกการรับทราบไม่สำเร็จ กดลองอีกครั้งได้เลย')}
+            </p>}
             <div className={styles.calendar}>
               {Array.from({ length: 7 }, (_, index) => <div className={styles.weekday} key={index}>
                 {formatPlannerDate(moveDate(firstMonday, index), locale, { weekday: 'short' })}
@@ -171,11 +191,11 @@ export default function PersonalSchedule({ role }: { role: 'driver' | 'leader' }
                   aria-label={dateLabel(date) + ' · ' + (unreadDates.has(date)
                     ? t('View unread shift changes', 'ดูการเปลี่ยนกะที่ยังไม่ได้อ่าน')
                     : t('View shift history', 'ดูประวัติการแก้ไขกะ'))}
-                ><History size={15} aria-hidden="true" /></button>}
+                ><FileDiff size={15} aria-hidden="true" /></button>}
               </div> : <div className={styles.blank} key={'blank-' + index} aria-hidden="true" />)}
             </div>
             <div className={styles.legend}>
-              <span><History className={styles.unreadLegend} size={14} aria-hidden="true" /> {t('Unread shift changes', 'การเปลี่ยนกะที่ยังไม่ได้อ่าน')}</span>
+              <span><FileDiff className={styles.unreadLegend} size={14} aria-hidden="true" /> {t('Unread shift changes', 'การเปลี่ยนกะที่ยังไม่ได้อ่าน')}</span>
               <span>{t('Times shown in Bangkok · +1 next day', 'เวลาไทย · +1 คือวันถัดไป')}</span>
             </div>
           </> : <div className={layout.status} role={state?.error ? 'alert' : 'status'}>
@@ -189,7 +209,9 @@ export default function PersonalSchedule({ role }: { role: 'driver' | 'leader' }
             {selected && <button className={layout.button} onClick={() => setSelected(undefined)}>{t('Show all dates', 'ดูทุกวัน')}</button>}
           </div>
           {selected && <p className={styles.historyNote}><strong>{dateLabel(selected)}</strong> · {dayLabel(selected)}</p>}
-          {history.length ? <ShiftChangeHistory history={history} dateLabel={dateLabel} stamp={stamp} t={t} /> : <p className={styles.historyNote}>{selected
+          {history.length ? <div className={styles.historyScroll} tabIndex={0} role="region" aria-labelledby="shift-history-title">
+            <ShiftChangeHistory history={history} dateLabel={dateLabel} stamp={stamp} t={t} />
+          </div> : <p className={styles.historyNote}>{selected
             ? t('No published updates for this date.', 'ยังไม่มีประวัติการอัปเดตของวันนี้')
             : t('No published updates for this month.', 'ยังไม่มีประวัติการอัปเดตของเดือนนี้')}</p>}
         </section>}
@@ -202,7 +224,7 @@ export default function PersonalSchedule({ role }: { role: 'driver' | 'leader' }
           </div>
           {historyDate && <>
             <p className={styles.historyNote}><strong>{dateLabel(historyDate)}</strong> · {dayLabel(historyDate)}</p>
-            {seenError === historyDate && <div className={styles.historyNote} role="alert">
+            {seenError?.key === key && seenError.date === historyDate && <div className={styles.historyNote} role="alert">
               {t('Could not mark these changes as read.', 'บันทึกสถานะอ่านแล้วไม่สำเร็จ')}{' '}
               <button className={layout.button} onClick={() => void markSeen(historyDate)}>{t('Retry', 'ลองใหม่')}</button>
             </div>}

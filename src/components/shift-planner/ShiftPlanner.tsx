@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CalendarOff, Copy, Eraser, Layers, Maximize2, Minimize2, Pencil, Search, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CalendarOff, Copy, Eraser, Layers, Maximize2, Minimize2, Pencil, Search, Undo2, UsersRound, X } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import UserAvatar from '@/components/UserAvatar';
@@ -9,8 +9,9 @@ import { useAccountLanguage } from '@/components/LanguageProvider';
 import {
   adjacentPlannerPeriod, bangkokToday, cellKey, equalCell, isShift, leaveOn, mondayOf, moveDate, plannerRange, previewAssignments,
   scheduleConflict, shiftTime, toShift,
-  type CellLocation, type PlannerPeriod, type PlannerRole, type PlannerTemplate, type PlannerWeek, type ShiftCell, type ShiftChange, type ShiftConflict,
+  type CellLocation, type PlannerPeriod, type PlannerPerson, type PlannerRole, type PlannerTemplate, type PlannerWeek, type ShiftCell, type ShiftChange, type ShiftConflict,
 } from '@/lib/shift-planner';
+import DriverGroupEditor from './DriverGroupEditor';
 import { PlannerDrawer, TemplateEditor } from './ShiftPlannerDialogs';
 import styles from './ShiftPlanner.module.css';
 import { formatPlannerDate, plannerRequest, PlannerRequestError, type Translate } from './planner-client';
@@ -21,8 +22,8 @@ const button = styles.button;
 const primary = button + ' ' + styles.primary;
 type Preview = ReturnType<typeof previewAssignments>;
 type PublishConflict = CellLocation & { reason: string };
-type Filters = { search: string; byRole: PlannerRole | 'all'; collapsed: PlannerRole[] };
-type Mode = { type: 'templates' | 'bulk' | 'dayOff' | 'clear' | 'publish' } | { type: 'cell'; cell: CellLocation };
+type Filters = { search: string; byRole: PlannerRole | 'all'; collapsed: string[] };
+type Mode = { type: 'templates' | 'driverGroups' | 'bulk' | 'dayOff' | 'clear' | 'publish' } | { type: 'cell'; cell: CellLocation };
 
 function periodUrl(week: string, branch: string, period: PlannerPeriod) {
   return '/api/shift-planner?' + new URLSearchParams({ week, period, ...(branch ? { branch } : {}) });
@@ -126,9 +127,25 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [conflicts, setConflicts] = useState<PublishConflict[]>([]);
+  const { groups: driverGroups } = data.driverGroups;
+  const groupByDriver = new Map(driverGroups.flatMap(group => group.driverIds.map(id => [id, group] as const)));
+  const query = search.trim().toLowerCase();
   const people = data.people.filter(person => (byRole === 'all' || byRole === person.role)
-    && (person.name + ' ' + (person.employeeId ?? '')).toLowerCase().includes(search.trim().toLowerCase()));
-  const visible = people.filter(person => !collapsed.includes(person.role));
+    && [person.name, person.employeeId, groupByDriver.get(person.id)?.name].join(' ').toLowerCase().includes(query));
+  const ungroupedDrivers: PlannerPerson[] = [];
+  const siteLeaders: PlannerPerson[] = [];
+  const grouped = new Map(driverGroups.map(group => [group.id, { id: group.id, name: group.name, members: [] as PlannerPerson[] }]));
+  for (const person of people) {
+    const group = grouped.get(groupByDriver.get(person.id)?.id ?? '');
+    const destination = person.role === 'leader' ? siteLeaders : group?.members ?? ungroupedDrivers;
+    destination.push(person);
+  }
+  const teams = [
+    ...grouped.values(),
+    { id: 'driver', name: driverGroups.length ? t('Ungrouped drivers', 'คนขับที่ยังไม่เข้ากลุ่ม') : t('Drivers', 'คนขับ'), members: ungroupedDrivers },
+    { id: 'leader', name: t('Site Leaders', 'หัวหน้างาน'), members: siteLeaders },
+  ].filter(team => team.members.length);
+  const visible = teams.flatMap(team => collapsed.includes(team.id) ? [] : team.members);
   const selectedKeys = new Set(selection);
   const peopleById = new Map(data.people.map(person => [person.id, person]));
   const today = bangkokToday();
@@ -447,36 +464,44 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
     <>
       <section className={styles.sheet} aria-label={t('Shift schedule', 'ตารางกะ')}>
         <div className={styles.toolbar}>
-          <div className={styles.group}>
-            <button className={button} disabled={controlsLocked} onClick={() => changeDate(adjacentPlannerPeriod(week, period, -1))} aria-label={t('Previous period', 'ช่วงก่อนหน้า')}><ChevronLeft size={16} /></button>
-            <button className={button} disabled={controlsLocked} onClick={() => changeDate(adjacentPlannerPeriod(week, period, 1))} aria-label={t('Next period', 'ช่วงถัดไป')}><ChevronRight size={16} /></button>
-            <strong>{period === 'month' ? formatPlannerDate(week, locale, { month: 'long', year: 'numeric' })
-              : dateText(week) + ' – ' + formatPlannerDate(end, locale, { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
-            <button className={button} disabled={controlsLocked} onClick={() => changeDate(bangkokToday())}>{t('Today', 'วันนี้')}</button>
-            <input className={styles.dateInput} type="date" value={anchorDate} aria-label={t('Jump to date', 'ไปยังวันที่')}
-              disabled={controlsLocked} onChange={event => { if (event.target.value) changeDate(event.target.value); }} />
-            <select className={button} disabled={controlsLocked} value={period} aria-label={t('Date range', 'ช่วงวันที่')}
-              onChange={event => changePeriod(event.target.value as PlannerPeriod)}>
-              <option value="week">{t('Week', 'สัปดาห์')}</option>
-              <option value="twoWeeks">{t('2 weeks', '2 สัปดาห์')}</option>
-              <option value="month">{t('Month', 'เดือน')}</option>
-            </select>
-            <button className={button} type="button" aria-label={t('Expand table', 'ขยายพื้นที่ตาราง')} aria-pressed={wide} onClick={() => setWide(!wide)}>
-              {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-            </button>
+          <div className={styles.toolbarFilters}>
+            <div className={styles.group}>
+              <button className={button} disabled={controlsLocked} onClick={() => changeDate(adjacentPlannerPeriod(week, period, -1))} aria-label={t('Previous period', 'ช่วงก่อนหน้า')}><ChevronLeft size={16} /></button>
+              <button className={button} disabled={controlsLocked} onClick={() => changeDate(adjacentPlannerPeriod(week, period, 1))} aria-label={t('Next period', 'ช่วงถัดไป')}><ChevronRight size={16} /></button>
+              <strong>{period === 'month' ? formatPlannerDate(week, locale, { month: 'long', year: 'numeric' })
+                : dateText(week) + ' – ' + formatPlannerDate(end, locale, { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+              <button className={button} disabled={controlsLocked} onClick={() => changeDate(bangkokToday())}>{t('Today', 'วันนี้')}</button>
+              <input className={styles.dateInput} type="date" value={anchorDate} aria-label={t('Jump to date', 'ไปยังวันที่')}
+                disabled={controlsLocked} onChange={event => { if (event.target.value) changeDate(event.target.value); }} />
+              <select className={button} disabled={controlsLocked} value={period} aria-label={t('Date range', 'ช่วงวันที่')}
+                onChange={event => changePeriod(event.target.value as PlannerPeriod)}>
+                <option value="week">{t('Week', 'สัปดาห์')}</option>
+                <option value="twoWeeks">{t('2 weeks', '2 สัปดาห์')}</option>
+                <option value="month">{t('Month', 'เดือน')}</option>
+              </select>
+              <button className={button} type="button" aria-label={t('Expand table', 'ขยายพื้นที่ตาราง')} aria-pressed={wide} onClick={() => setWide(!wide)}>
+                {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              </button>
+            </div>
+            <div className={styles.group}>
+              <label className={styles.search}><Search size={14} /><input type="search" value={search} aria-label={t('Find employee', 'ค้นหาพนักงาน')}
+                placeholder={t('Find employee…', 'ค้นหาพนักงาน…')} onChange={event => { updateFilters({ ...filters, search: event.target.value }); clearSelection(); }} /></label>
+              <select className={button} aria-label={t('Branch', 'สาขา')} value={data.branch} disabled={role === 'leader' || controlsLocked || !data.branches.length}
+                onChange={event => changeBranch(event.target.value)}>
+                {!data.branches.length && <option value="">{t('No branches', 'ไม่มีสาขา')}</option>}
+                {data.branches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+              </select>
+              {role === 'admin' && <select className={button} value={byRole} aria-label={t('Employee role', 'บทบาทพนักงาน')}
+                onChange={event => { updateFilters({ ...filters, byRole: event.target.value as typeof byRole }); clearSelection(); }}>
+                <option value="all">{t('All roles', 'ทุกบทบาท')}</option><option value="driver">{t('Drivers', 'คนขับ')}</option><option value="leader">{t('Leaders', 'หัวหน้างาน')}</option>
+              </select>}
+              {draft.length > 0 && <span className={styles.draft}>{draftStatus}</span>}
+            </div>
           </div>
-          <div className={styles.group}>
-            <label className={styles.search}><Search size={14} /><input type="search" value={search} aria-label={t('Find employee', 'ค้นหาพนักงาน')}
-              placeholder={t('Find employee…', 'ค้นหาพนักงาน…')} onChange={event => { updateFilters({ ...filters, search: event.target.value }); clearSelection(); }} /></label>
-            <select className={button} aria-label={t('Branch', 'สาขา')} value={data.branch} disabled={role === 'leader' || controlsLocked || !data.branches.length}
-              onChange={event => changeBranch(event.target.value)}>
-              {!data.branches.length && <option value="">{t('No branches', 'ไม่มีสาขา')}</option>}
-              {data.branches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
-            </select>
-            {role === 'admin' && <select className={button} value={byRole} aria-label={t('Employee role', 'บทบาทพนักงาน')}
-              onChange={event => { updateFilters({ ...filters, byRole: event.target.value as typeof byRole }); clearSelection(); }}>
-              <option value="all">{t('All roles', 'ทุกบทบาท')}</option><option value="driver">{t('Drivers', 'คนขับ')}</option><option value="leader">{t('Leaders', 'หัวหน้างาน')}</option>
-            </select>}
+          <div className={styles.modeControls}>
+            <button type="button" className={button} disabled={!data.branch || controlsLocked} onClick={() => setMode({ type: 'driverGroups' })}>
+              <UsersRound size={15} aria-hidden="true" />{t('Driver groups', 'กลุ่มคนขับ')}
+            </button>
             <label className={styles.modeSwitch}>
               <span>{t('View', 'ดู')}</span>
               <input type="checkbox" role="switch" checked={editing} disabled={busy}
@@ -484,9 +509,6 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
                 onChange={event => { clearSelection(); setMode(undefined); setEditing(event.target.checked); }} />
               <span>{t('Edit', 'แก้ไข')}</span>
             </label>
-            {draft.length > 0 && <span className={styles.draft}>{draftStatus}</span>}
-            {editing && <button className={primary} disabled={!draft.length || busy} onClick={() => open({ type: 'publish' })}
-              aria-label={t('Review & publish', 'ตรวจและประกาศ')}>{t('Publish', 'ประกาศ')}</button>}
           </div>
         </div>
 
@@ -533,6 +555,8 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
                 setUndo(undo.slice(0, -1));
                 setNotice(t('Last draft action undone', 'ย้อนการแก้ไขฉบับร่างล่าสุดแล้ว'));
               }}><Undo2 size={14} /></button>
+            <button className={primary} disabled={!draft.length || busy} onClick={() => open({ type: 'publish' })}
+              aria-label={t('Review & publish', 'ตรวจและประกาศ')}>{t('Publish', 'ประกาศ')}</button>
           </div>
         </div>}
 
@@ -564,33 +588,39 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
               })}
             </tr></thead>
             <tbody>
-              {(['driver', 'leader'] as const).map(personRole => {
-                const group = people.filter(person => person.role === personRole);
-                if (!group.length) return null;
-                const expanded = !collapsed.includes(personRole);
-                return <Fragment key={personRole}>
+              {teams.map(team => {
+                const expanded = !collapsed.includes(team.id);
+                return <Fragment key={team.id}>
                   <tr className={styles.team}><th colSpan={days.length + 1}><button aria-expanded={expanded} onClick={() => {
-                    updateFilters({ ...filters, collapsed: expanded ? [...collapsed, personRole] : collapsed.filter(item => item !== personRole) });
+                    updateFilters({ ...filters, collapsed: expanded ? [...collapsed, team.id] : collapsed.filter(id => id !== team.id) });
                     clearSelection();
                   }}>{expanded ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
-                    {personRole === 'driver' ? t('Drivers', 'คนขับ') : t('Site Leaders', 'หัวหน้างาน')} <small>{group.length}</small>
+                    {team.name} <small>{team.members.length}</small>
                   </button></th></tr>
-                  {expanded && group.map(person => {
+                  {expanded && team.members.map(person => {
                     const locations = days.map(date => ({ userId: person.id, date }));
                     const rowKeys = locations.map(cellKey);
                     const selectedRow = rowKeys.every(key => selectedKeys.has(key));
+                    const group = groupByDriver.get(person.id);
+                    const profile = <>
+                      <span aria-hidden="true" className={styles.avatar}>
+                        <UserAvatar key={person.lineProfileImage} size="2xs" loading="lazy" imageUrl={person.lineProfileImage} displayName={person.name} />
+                      </span>
+                      <span className={styles.personName}><b>{person.name}</b>
+                        <small>{person.employeeId ?? (person.role === 'leader' ? t('Leader', 'หัวหน้างาน') : t('Driver', 'คนขับ'))}
+                          {group && <span className={styles.personGroup}> · {group.name}</span>}</small>
+                      </span>
+                    </>;
                     return <tr key={person.id}>
                       <th scope="row" className={styles.employee}>
-                        <div className={styles.person}>
-                          {editing && <input type="checkbox" checked={selectedRow} aria-label={t('Select date range for ', 'เลือกทั้งช่วงของ ') + person.name} onChange={() => {
+                        {editing ? <button type="button" className={styles.person + ' ' + styles.personSelect} aria-pressed={selectedRow}
+                          aria-label={t('Select date range for ', 'เลือกทั้งช่วงของ ') + person.name}
+                          title={person.name + (group ? ' · ' + group.name : '')}
+                          onClick={() => {
                             const rest = selection.filter(key => !rowKeys.includes(key));
                             setSelection(selectedRow ? rest : [...rest, ...rowKeys]);
-                          }} />}
-                          <span aria-hidden="true" className={styles.avatar}>
-                            <UserAvatar key={person.lineProfileImage} size="2xs" loading="lazy" imageUrl={person.lineProfileImage} displayName={person.name} />
-                          </span>
-                          <span className={styles.personName}><b>{person.name}</b><small>{person.employeeId ?? (person.role === 'leader' ? t('Leader', 'หัวหน้างาน') : t('Driver', 'คนขับ'))}</small></span>
-                        </div>
+                          }}>{profile}</button>
+                          : <div className={styles.person} title={person.name + (group ? ' · ' + group.name : '')}>{profile}</div>}
                       </th>
                       {locations.map((cell, column) => {
                         const key = cellKey(cell);
@@ -656,11 +686,14 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
       </section>
 
       <footer className={styles.footer}>
-        {editing && <span>{t('Select dates from the header, or drag/Shift + click cells. Ctrl/Cmd + C or V copies and pastes.', 'กดหัววันที่เพื่อเลือกทุกคน หรือลาก/กด Shift + คลิกช่อง ใช้ Ctrl/Cmd + C หรือ V เพื่อคัดลอกและวาง')}</span>}
+        {editing && <span>{t('Click a name or date to select its row or column. Ctrl/Cmd + C or V copies and pastes.', 'กดชื่อหรือวันที่เพื่อเลือกทั้งแถวหรือคอลัมน์ ใช้ Ctrl/Cmd + C หรือ V เพื่อคัดลอกและวาง')}</span>}
         <span>{t('Asia/Bangkok · 24-hour time', 'เวลาไทย · รูปแบบ 24 ชั่วโมง')}</span>
       </footer>
       <p role="status" className={styles.notice}>{storageError ? t('Browser storage is unavailable. Keep this tab open until you publish.', 'บันทึกฉบับร่างในเบราว์เซอร์ไม่ได้ โปรดเปิดแท็บนี้ไว้จนกว่าจะประกาศ') : notice}</p>
 
+      {mode?.type === 'driverGroups' && <DriverGroupEditor config={data.driverGroups} branch={data.branch}
+        drivers={data.people.filter(person => person.role === 'driver')} t={t} close={() => setMode(undefined)}
+        onSaved={driverGroups => { clearSelection(); setData(current => ({ ...current, driverGroups })); }} />}
       {mode?.type === 'templates' && <TemplateEditor templates={data.templates} branch={data.branch} role={role} t={t} close={() => setMode(undefined)}
         onSaved={(saved, archived) => setData(current => ({ ...current, templates: saved
           ? current.templates.some(item => item.id === saved.id) ? current.templates.map(item => item.id === saved.id ? saved : item) : [...current.templates, saved]

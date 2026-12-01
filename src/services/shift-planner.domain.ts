@@ -4,10 +4,11 @@ import { badRequest, conflict, forbidden, notFound } from '@/lib/api-errors';
 import type { TokenPayload } from '@/lib/jwt-auth';
 import {
   cellKey, equalCell, isShift, leaveOn, moveDate, plannerRange, scheduleConflict, toShift,
-  type PersonalScheduleData, type PlannerLeave, type PlannerPeriod, type PlannerPerson, type PlannerShift, type PlannerTemplate, type PlannerWeek, type ShiftCell,
+  type DriverGroups, type PersonalScheduleData, type PlannerLeave, type PlannerPeriod, type PlannerPerson, type PlannerShift, type PlannerTemplate, type PlannerWeek, type ShiftCell,
 } from '@/lib/shift-planner';
 import { standardShiftTemplates } from '@/lib/shift-planner-presets';
-import type { plannerPublish, plannerTemplate } from '@/lib/validations/shift-planner.schema';
+import type { plannerDriverGroups, plannerPublish, plannerTemplate } from '@/lib/validations/shift-planner.schema';
+import { ShiftPlannerDriverGroups } from '@/models/ShiftPlannerDriverGroups';
 import { Leader } from '@/models/Leader';
 import { LeaveRequest } from '@/models/LeaveRequest';
 import { User } from '@/models/User';
@@ -143,6 +144,17 @@ async function approvedLeave(userIds: string[], start: string, end: string, sess
   }));
 }
 
+async function readDriverGroups(branch: string, people: PlannerPerson[]): Promise<DriverGroups> {
+  const config = branch ? await ShiftPlannerDriverGroups.findById(branch).lean() : null;
+  const drivers = new Set(people.filter(person => person.role === 'driver').map(person => person.id));
+  return {
+    version: config?.version ?? 0,
+    groups: (config?.groups ?? []).map(({ id, name, driverIds }) => ({
+      id, name, driverIds: driverIds.filter(driver => drivers.has(driver)),
+    })),
+  };
+}
+
 export class ShiftPlannerService {
   static async week(actor: Actor, date: string, requested?: string, period: PlannerPeriod = 'week'): Promise<PlannerWeek> {
     const { start, end } = plannerRange(date, period);
@@ -153,14 +165,15 @@ export class ShiftPlannerService {
     const ids = people.map(person => person.id);
     const from = moveDate(start, -1);
     const through = moveDate(end, 1);
-    const [schedules, leave, templates] = await Promise.all([
+    const [schedules, leave, templates, driverGroups] = await Promise.all([
       scheduleWindow(ids, from, through),
       approvedLeave(ids, from, through),
       ShiftTemplate.find({ archived: { $ne: true }, $or: [{ branch: branchFilter(branch) }, { branch: null }] })
         .sort({ createdAt: 1 }).lean(),
+      readDriverGroups(branch, people),
     ]);
     return {
-      actorId: actor.userId, branch, branches, people, leave,
+      actorId: actor.userId, branch, branches, people, leave, driverGroups,
       shifts: readShifts(schedules, from, through),
       templates: [...standardShiftTemplates, ...templates
         .filter(template => actor.role === 'admin' || templateRoles(template).includes('driver'))
@@ -186,20 +199,49 @@ export class ShiftPlannerService {
     };
   }
 
-  static async markPersonalHistorySeen(actor: Actor, throughId: string) {
-    const through = await WorkScheduleChange.findOne({ _id: throughId, userId: actor.userId })
+  static async markPersonalHistorySeen(actor: Actor, throughIds: string[]) {
+    const ids = [...new Set(throughIds)];
+    const cursors = await WorkScheduleChange.find({ _id: { $in: ids }, userId: actor.userId })
       .select('date publishedAt').lean();
-    if (!through) throw notFound('Shift history not found.');
+    if (cursors.length !== ids.length) throw notFound('Shift history not found.');
 
     await WorkScheduleChange.updateMany({
       userId: actor.userId,
-      date: through.date,
       seenAt: null,
-      $or: [
-        { publishedAt: { $lt: through.publishedAt } },
-        { publishedAt: through.publishedAt, _id: { $lte: through._id } },
-      ],
+      $or: cursors.map(({ date, publishedAt, _id }) => ({
+        date,
+        $or: [
+          { publishedAt: { $lt: publishedAt } },
+          { publishedAt, _id: { $lte: _id } },
+        ],
+      })),
     }, { $set: { seenAt: new Date() } });
+  }
+
+  static async getDriverGroups(actor: Actor, requested: string) {
+    const branch = await resolveBranch(actor, requested);
+    return readDriverGroups(branch, await roster(actor, branch));
+  }
+
+  static async saveDriverGroups(actor: Actor, input: z.infer<typeof plannerDriverGroups>): Promise<DriverGroups> {
+    const branch = await resolveBranch(actor, input.branch);
+    const drivers = new Set((await roster(actor, branch)).filter(person => person.role === 'driver').map(person => person.id));
+    if (input.groups.some(group => group.driverIds.some(id => !drivers.has(id)))) {
+      throw badRequest('Some drivers are no longer active in this branch. Refresh the planner and try again.');
+    }
+
+    try {
+      // The branch ID is unique and the version prevents overwriting concurrent edits.
+      const saved = await ShiftPlannerDriverGroups.findOneAndUpdate(
+        { _id: branch, version: input.version },
+        { $set: { groups: input.groups }, $inc: { version: 1 } },
+        { upsert: input.version === 0, returnDocument: 'after' },
+      ).lean();
+      if (saved) return { version: saved.version, groups: saved.groups };
+    } catch (error) {
+      if (!(error instanceof mongoose.mongo.MongoServerError) || error.code !== 11000) throw error;
+    }
+    throw conflict('Driver groups changed. Reload the saved groups and try again.');
   }
 
   static async saveTemplate(actor: Actor, input: z.infer<typeof plannerTemplate>) {

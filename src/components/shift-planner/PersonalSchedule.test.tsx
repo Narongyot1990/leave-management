@@ -58,3 +58,30 @@ it('shows published shifts and leave for the full month, and retains the history
   render(<PersonalSchedule role="driver" />);
   expect(await screen.findByRole('button', { name: /View shift history/i })).toBeVisible();
 });
+
+it('acknowledges the visible month in one request and keeps the history for each date', async () => {
+  const { start, end } = plannerRange(bangkokToday(), 'month');
+  const data: PersonalScheduleData = {
+    actorId: 'driver-id', shifts: [], leave: [],
+    history: [
+      { id: 'newest', date: end, before: { dayOff: true }, after: null, publishedAt: '2026-11-23T04:00:00Z', seen: false },
+      { id: 'first-day', date: start, before: null, after: { dayOff: true }, publishedAt: '2026-11-22T04:00:00Z', seen: false },
+      { id: 'older', date: end, before: null, after: { dayOff: true }, publishedAt: '2026-11-21T04:00:00Z', seen: false },
+    ],
+  };
+  const fetchData = vi.fn(async (_url: string, request?: RequestInit) =>
+    Response.json(request?.method === 'PATCH' ? { seen: true } : data));
+  vi.stubGlobal('fetch', fetchData);
+  render(<PersonalSchedule role="driver" />);
+
+  const acknowledge = await screen.findByRole('button', { name: 'Acknowledge all' });
+  expect(screen.getByText('2 unread days')).toBeVisible();
+  fireEvent.click(acknowledge);
+  await screen.findByText('All changes acknowledged');
+  expect(fetchData).toHaveBeenLastCalledWith('/api/shift-planner', expect.objectContaining({
+    method: 'PATCH', body: JSON.stringify({ throughIds: ['newest', 'first-day'] }),
+  }));
+  expect(acknowledge).toBeDisabled();
+  expect(screen.getAllByRole('button', { name: /View shift history/ })).toHaveLength(2);
+  expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(4);
+});
