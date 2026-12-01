@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildDateKey,
+  leaveDaysInYear,
   leaveSpansDateKey,
   leaveStartsInMonth,
   otInMonth,
@@ -24,6 +25,12 @@ describe("leave-calendar helpers", () => {
     expect(leaveSpansDateKey("2026-04-02T00:00:00.000Z", "2026-04-03T00:00:00.000Z", "2026-04-02")).toBe(true);
     expect(leaveSpansDateKey("2026-04-02T00:00:00.000Z", "2026-04-03T00:00:00.000Z", "2026-04-03")).toBe(true);
     expect(leaveSpansDateKey("2026-04-02T00:00:00.000Z", "2026-04-03T00:00:00.000Z", "2026-04-04")).toBe(false);
+  });
+
+  it("counts only the inclusive portion of leave in the dashboard year", () => {
+    expect(leaveDaysInYear("2025-12-31", "2026-01-02", 2026)).toBe(2);
+    expect(leaveDaysInYear("2026-12-30", "2027-01-03", 2026)).toBe(2);
+    expect(leaveDaysInYear("2025-06-01", "2025-06-03", 2026)).toBe(0);
   });
 
   it("filters month exports by leave start month", () => {
