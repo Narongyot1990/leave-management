@@ -8,6 +8,9 @@ export interface IShiftTemplate extends Document {
   endMinute: number;
   color: string;
   createdBy: string;
+  branch?: string;
+  roles?: ('driver' | 'leader')[];
+  archived?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -20,6 +23,9 @@ const ShiftTemplateSchema = new Schema<IShiftTemplate>(
     endHour: { type: Number, required: true, min: 0, max: 23 },
     endMinute: { type: Number, required: true, min: 0, max: 59, default: 0 },
     color: { type: String, required: true, default: '#6366f1' },
+    branch: String,
+    roles: { type: [String], enum: ['driver', 'leader'], default: undefined },
+    archived: { type: Boolean, default: false },
     createdBy: { type: String, required: true },
   },
   { timestamps: true }

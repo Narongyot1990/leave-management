@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useMemo, useRef, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, ChevronLeft, ChevronRight, History as HistoryIcon, ZoomIn, ZoomOut, RotateCcw, AlertTriangle, CalendarDays, Link, Unlink, LayoutGrid, Calendar } from 'lucide-react';
+import { Users, ChevronLeft, ChevronRight, History as HistoryIcon, ZoomIn, ZoomOut, RotateCcw, AlertTriangle, CalendarDays, Link, Unlink } from 'lucide-react';
 import Sidebar from '@/components/Sidebar';
 import PageHeader from '@/components/PageHeader';
 import AdminSectionTabs from '@/components/AdminSectionTabs';
@@ -10,8 +10,8 @@ import UserAvatar from '@/components/UserAvatar';
 import { usePusher } from '@/hooks/usePusher';
 import BottomNav from '@/components/BottomNav';
 import { TIMELINE_CONFIG, ZoomLevel } from '@/lib/timeline-config';
-import ShiftTemplateModal from '@/components/ShiftTemplateModal';
-import AssignShiftModal from '@/components/AssignShiftModal';
+import NextLink from 'next/link';
+import { shiftInterval } from '@/lib/shift-planner';
 import dayjs from 'dayjs';
 
 interface AttendanceRecord {
@@ -69,8 +69,6 @@ function AttendanceMonitorContent() {
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<'all' | 'driver' | 'leader'>('all');
   const [syncScroll, setSyncScroll] = useState(true);
-  const [showShiftModal, setShowShiftModal] = useState(false);
-  const [showAssignModal, setShowAssignModal] = useState(false);
   const [workSchedules, setWorkSchedules] = useState<Record<string, { date: string; color: string; startHour: number; startMinute: number; endHour: number; endMinute: number }[]>>({});
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -351,14 +349,10 @@ function AttendanceMonitorContent() {
             ))}
           </div>
           <div className="flex items-center gap-1.5">
-            <button onClick={() => setShowShiftModal(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider border border-indigo-500/30 bg-indigo-500/10 text-indigo-500 hover:bg-indigo-500/20 transition-all">
-              <LayoutGrid className="w-3 h-3" /><span className="hidden sm:inline">Shifts</span>
-            </button>
-            <button onClick={() => setShowAssignModal(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider border border-emerald-500/30 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-all">
-              <Calendar className="w-3 h-3" /><span className="hidden sm:inline">Assign</span>
-            </button>
+            <NextLink href="/admin/shift-planner"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] px-2 text-xs font-medium text-[var(--accent)]">
+              <CalendarDays size={14} aria-hidden="true" /> Shift Planner
+            </NextLink>
             <div className="w-px h-4 bg-[var(--border)]" />
             <button onClick={() => setSyncScroll(v => !v)}
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider border transition-all ${syncScroll
@@ -476,7 +470,8 @@ function AttendanceMonitorContent() {
                       {/* Plan Layers (Shifts) - THINNER */}
                       {(workSchedules[user.id] || []).map((entry, idx) => {
                         const start = dayjs(entry.date).hour(entry.startHour).minute(entry.startMinute).toDate();
-                        const dur = entry.endHour < entry.startHour ? (24 - entry.startHour + entry.endHour) * 60 : (entry.endHour - entry.startHour) * 60;
+                        const { from, to } = shiftInterval(entry.date, entry);
+                        const dur = (to - from) / 60000;
                         const left = ((start.getTime() - refDate.getTime()) / 60000) * pxPerMinute;
                         const width = dur * pxPerMinute;
                         if (left + width < 0 || left > totalWidth) return null;
@@ -558,8 +553,6 @@ function AttendanceMonitorContent() {
 
       <div className="lg:hidden"><BottomNav role="admin" /></div>
 
-      <ShiftTemplateModal open={showShiftModal} onClose={() => setShowShiftModal(false)} onChanged={fetchWorkSchedules} />
-      <AssignShiftModal open={showAssignModal} onClose={() => setShowAssignModal(false)} />
 
       <style jsx global>{`
         .custom-scrollbar::-webkit-scrollbar { height: 4px; width: 4px; }

@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     const authResult = requireAuth(request);
     if ('error' in authResult) return authResult.error;
     await dbConnect();
-    const shifts = await ShiftTemplate.find().sort({ createdAt: 1 });
+    const shifts = await ShiftTemplate.find({ archived: { $ne: true }, branch: null }).sort({ createdAt: 1 });
     return NextResponse.json({ success: true, shifts });
   } catch (error) {
     console.error('GET Shifts Error:', error);
@@ -23,11 +23,10 @@ export async function POST(request: NextRequest) {
     const authResult = requireAuth(request);
     if ('error' in authResult) return authResult.error;
     const { role, userId } = authResult.payload;
-    if (role !== 'admin' && role !== 'leader') {
+    if (role !== 'admin') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     const body = await request.json();
-    console.log('POST Shift Template Body:', body);
     const { name, startHour, startMinute, endHour, endMinute, color } = body;
     if (!name || startHour === undefined || endHour === undefined) {
       console.warn('POST Shift Template: Missing required fields');

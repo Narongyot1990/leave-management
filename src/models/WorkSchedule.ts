@@ -14,6 +14,7 @@ export interface IWorkScheduleEntry {
 export interface IWorkSchedule extends Document {
   userId: string;
   entries: IWorkScheduleEntry[];
+  daysOff?: string[];
   updatedBy: string;
   createdAt: Date;
   updatedAt: Date;
@@ -37,6 +38,7 @@ const WorkScheduleSchema = new Schema<IWorkSchedule>(
   {
     userId: { type: String, required: true, unique: true },
     entries: { type: [WorkScheduleEntrySchema], default: [] },
+    daysOff: { type: [String], default: undefined },
     updatedBy: { type: String, required: true },
   },
   { timestamps: true }

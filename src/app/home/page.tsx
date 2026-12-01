@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { FileText, History, ClipboardCheck, Umbrella, Thermometer, Briefcase, LogOut, AlertCircle, Clock } from 'lucide-react';
+import { FileText, History, ClipboardCheck, Umbrella, Thermometer, Briefcase, LogOut, AlertCircle, Clock, CalendarDays } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -15,6 +15,7 @@ import { performLogout } from '@/lib/logout';
 import type { DriverUser } from '@/lib/types';
 
 const actions = [
+  { icon: CalendarDays, label: 'ตารางกะของฉัน', href: '/my-schedule', color: 'var(--accent)' },
   { icon: FileText, label: 'ขอลา', href: '/leave', color: 'var(--accent)' },
   { icon: History, label: 'ประวัติลา', href: '/leave/history', color: 'var(--success)' },
   { icon: ClipboardCheck, label: 'งานที่ได้รับ', href: '/tasks', color: 'var(--warning)' },
