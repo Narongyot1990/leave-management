@@ -13,11 +13,11 @@ function respond(data: object) {
 export const GET = apiHandler(async ({ req, payload }) => {
   if (!payload) throw unauthorized();
   const { searchParams } = new URL(req.url);
-  const { week, branch } = plannerQuery.parse(Object.fromEntries(searchParams));
+  const { week, branch, period } = plannerQuery.parse(Object.fromEntries(searchParams));
   if (payload.role === 'driver' || searchParams.get('view') === 'mine') {
     return respond(await ShiftPlannerService.personal(payload, week));
   }
-  return respond(await ShiftPlannerService.week(payload, week, branch));
+  return respond(await ShiftPlannerService.week(payload, week, branch, period));
 }, { requireAuth: true });
 
 export const POST = apiHandler(async ({ req, payload }) => {

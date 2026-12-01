@@ -1,10 +1,13 @@
 import type { IWorkScheduleEntry } from '@/models/WorkSchedule';
 
+export const plannerPeriods = ['week', 'twoWeeks', 'month'] as const;
+export type PlannerPeriod = typeof plannerPeriods[number];
+
 export type PlannerRole = 'driver' | 'leader';
 export type ShiftCell = Omit<IWorkScheduleEntry, 'date'> | { dayOff: true } | null;
 export type CellLocation = { userId: string; date: string };
 export type ShiftChange = CellLocation & { before: ShiftCell; after: ShiftCell };
-export type PlannerPerson = { id: string; name: string; branch: string; employeeId?: string; role: PlannerRole };
+export type PlannerPerson = { id: string; name: string; branch: string; employeeId?: string; lineProfileImage?: string; role: PlannerRole };
 export type PlannerLeave = { userId: string; start: string; end: string };
 export type PlannerShift = CellLocation & { value: Exclude<ShiftCell, null> };
 export type PlannerTemplate = Omit<IWorkScheduleEntry, 'date' | 'shiftName' | 'shiftTemplateId'> & {
@@ -25,6 +28,26 @@ export function moveDate(date: string, days: number) {
 
 export function mondayOf(date: string) {
   return moveDate(date, -((new Date(date).getUTCDay() + 6) % 7));
+}
+
+export function plannerRange(date: string, period: PlannerPeriod) {
+  if (period === 'month') {
+    const start = date.slice(0, 7) + '-01';
+    const next = new Date(start);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    const days = (next.getTime() - Date.parse(start)) / dayMs;
+    return { start, end: moveDate(start, days - 1), days };
+  }
+  const start = mondayOf(date);
+  const days = period === 'twoWeeks' ? 14 : 7;
+  return { start, end: moveDate(start, days - 1), days };
+}
+
+export function adjacentPlannerPeriod(start: string, period: PlannerPeriod, direction: -1 | 1) {
+  if (period !== 'month') return moveDate(start, direction * (period === 'twoWeeks' ? 14 : 7));
+  const date = new Date(start);
+  date.setUTCMonth(date.getUTCMonth() + direction);
+  return date.toISOString().slice(0, 10);
 }
 
 export function bangkokToday() {

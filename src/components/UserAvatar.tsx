@@ -3,9 +3,10 @@
 import { User } from 'lucide-react';
 import { PERFORMANCE_TIER_CONFIG, normalizePerformanceTier, type PerformanceTier } from '@/lib/profile-tier';
 
-type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+type AvatarSize = '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
 const sizeMap: Record<AvatarSize, { outer: string; inner: string; text: string; icon: string; ring: string }> = {
+  '2xs': { outer: 'w-6 h-6', inner: 'w-5 h-5', text: 'text-[9px]', icon: 'w-3 h-3', ring: 'p-[2px]' },
   xs: { outer: 'w-8 h-8', inner: 'w-[26px] h-[26px]', text: 'text-[10px]', icon: 'w-3 h-3', ring: 'p-[2px]' },
   sm: { outer: 'w-10 h-10', inner: 'w-[34px] h-[34px]', text: 'text-xs', icon: 'w-4 h-4', ring: 'p-[2px]' },
   md: { outer: 'w-12 h-12', inner: 'w-[42px] h-[42px]', text: 'text-sm', icon: 'w-5 h-5', ring: 'p-[3px]' },
@@ -16,6 +17,7 @@ const sizeMap: Record<AvatarSize, { outer: string; inner: string; text: string; 
 
 export interface UserAvatarProps {
   imageUrl?: string;
+  loading?: 'eager' | 'lazy';
   displayName?: string;
   tier?: PerformanceTier | string;
   size?: AvatarSize;
@@ -26,6 +28,7 @@ export interface UserAvatarProps {
 
 export default function UserAvatar({
   imageUrl,
+  loading,
   displayName,
   tier = 'standard',
   size = 'md',
@@ -61,7 +64,8 @@ export default function UserAvatar({
         >
           {imageUrl ? (
             <img 
-              src={imageUrl} 
+              src={imageUrl}
+              loading={loading}
               alt={displayName || 'User avatar'} 
               className="w-full h-full object-cover"
               onError={(e) => {
