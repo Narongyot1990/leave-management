@@ -32,9 +32,10 @@ button.primary:not(:disabled):hover { filter: brightness(1.12); }
 .button:focus-visible, .cell:focus-visible, .color:focus-visible { outline: 2px solid #1682cf; outline-offset: -2px; }
 .draft { padding: 3px 6px; border-radius: 5px; font-size: 11px; font-weight: 700; background: var(--warning-light); color: var(--warning); }
 .sheet { border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); overflow: hidden; box-shadow: 0 6px 22px #14332d0c; }
-.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 5px; }
+.toolbarFilters, .modeControls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.modeControls { justify-content: flex-end; flex-wrap: nowrap; }
 .toolbar, .quick { padding: 5px 7px; border-bottom: 1px solid var(--border); }
-.toolbar { gap: 5px; }
 .toolbar .group { gap: 4px; }
 .toolbar strong { font-size: 12px; white-space: nowrap; }
 .dateInput, .field input:not([type=checkbox]) { width: 100%; padding: 6px 8px; min-height: 36px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-surface); }
@@ -68,9 +69,13 @@ button.primary:not(:disabled):hover { filter: brightness(1.12); }
 .grid th.employee { position: sticky; left: 0; z-index: 1; background: var(--bg-surface); width: 145px; }
 .grid thead th.employee { z-index: 3; background: var(--bg-inset); }
 .team th { background: var(--bg-inset); }
-.team button { display: flex; align-items: center; gap: 5px; min-height: 25px; padding: 0 8px; font-size: 11px; font-weight: 700; }
+.team button { position: sticky; left: 0; display: flex; align-items: center; gap: 5px; min-height: 25px; padding: 0 8px; font-size: 11px; font-weight: 700; }
 .person { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 2px 6px; }
 .personName { min-width: 0; font-size: 12px; }
+.personSelect { width: 100%; text-align: start; }
+.personSelect:hover, .personSelect[aria-pressed=true] { background: color-mix(in srgb, #1682cf 14%, var(--bg-surface)); }
+.personName small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.personGroup { color: var(--accent); font-weight: 650; }
 .personName b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .avatar { display: inline-flex; flex: none; }
 .grid th.weekStart, .grid td.weekStart { border-left: 2px solid var(--border); }
@@ -120,6 +125,31 @@ button.primary:not(:disabled):hover { filter: brightness(1.12); }
 .exceptionList small { display: block; color: var(--text-muted); }
 .helper, .error { padding: 8px; border-radius: 6px; background: var(--bg-inset); color: var(--text-secondary); }
 .error { background: var(--danger-light); color: var(--text-primary); }
+.groupActions, .driverAssignments li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.groupActions span, .groupRow small, .driverAssignments small { color: var(--text-muted); }
+.groupBranch { margin-inline-start: auto; color: var(--text-muted); }
+.drawer .group button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.groupOrderList { display: grid; gap: 5px; }
+.groupRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) repeat(3, auto);
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.groupRow button { min-width: 30px; min-height: 30px; padding: 0; }
+.dragHandle { display: grid; place-items: center; width: 23px; height: 34px; touch-action: none; cursor: grab; color: var(--text-muted); }
+.dragHandle:active { cursor: grabbing; }
+.groupOrder { min-width: 16px; color: var(--text-muted); font-variant-numeric: tabular-nums; text-align: center; }
+.groupNameInput { min-width: 0; display: grid; gap: 2px; }
+.groupNameInput input { width: 100%; min-width: 0; padding: 3px 5px; border: 1px solid var(--border); border-radius: 5px; }
+.driverAssignments li { padding: 5px 0; border-bottom: 1px solid var(--border); }
+.driverAssignments small { display: block; }
+.driverAssignments select { width: min(47%, 200px); }
 .personal { max-width: 680px; margin-inline: auto; }
 .personal .exceptionList { max-height: none; }
 @media (min-width: 1024px) {
@@ -131,6 +161,8 @@ button.primary:not(:disabled):hover { filter: brightness(1.12); }
 }
 @media (max-width: 540px) {
   .grid th.employee { width: 128px; }
+  .toolbar { grid-template-columns: minmax(0, 1fr); }
+  .modeControls { grid-row: 1; }
   .toolbar .group { width: 100%; }
   .quick .utilities { margin-inline-start: 0; }
 }

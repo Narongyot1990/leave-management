@@ -28,7 +28,11 @@ export const POST = apiHandler(async ({ req, payload }) => {
 
 export const PATCH = apiHandler(async ({ req, payload }) => {
   if (!payload) throw unauthorized();
-  const { throughId } = z.object({ throughId: z.string().regex(/^[a-f0-9]{24}$/i) }).parse(await req.json());
-  await ShiftPlannerService.markPersonalHistorySeen(payload, throughId);
+  const id = z.string().regex(/^[a-f0-9]{24}$/i).transform(value => value.toLowerCase());
+  const throughIds = z.union([
+    z.object({ throughId: id }).transform(({ throughId }) => [throughId]),
+    z.object({ throughIds: z.array(id).min(1).max(31) }).transform(input => input.throughIds),
+  ]).parse(await req.json());
+  await ShiftPlannerService.markPersonalHistorySeen(payload, throughIds);
   return respond({ seen: true });
 }, { requireAuth: true, allowedRoles: ['driver', 'leader'] });
