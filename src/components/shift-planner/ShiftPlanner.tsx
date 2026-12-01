@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eye, Layers, Maximize2, Minimize2, Pencil, Search, Undo2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CalendarOff, Copy, Eraser, Layers, Maximize2, Minimize2, Pencil, Search, Undo2, X } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import UserAvatar from '@/components/UserAvatar';
@@ -22,7 +22,7 @@ const primary = button + ' ' + styles.primary;
 type Preview = ReturnType<typeof previewAssignments>;
 type PublishConflict = CellLocation & { reason: string };
 type Filters = { search: string; byRole: PlannerRole | 'all'; collapsed: PlannerRole[] };
-type Mode = { type: 'templates' | 'bulk' | 'clear' | 'publish' } | { type: 'cell'; cell: CellLocation };
+type Mode = { type: 'templates' | 'bulk' | 'dayOff' | 'clear' | 'publish' } | { type: 'cell'; cell: CellLocation };
 
 function periodUrl(week: string, branch: string, period: PlannerPeriod) {
   return '/api/shift-planner?' + new URLSearchParams({ week, period, ...(branch ? { branch } : {}) });
@@ -413,6 +413,12 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
     setSelection(keys.every(key => selectedKeys.has(key)) && keys.length === selection.length && !extend ? [] : keys);
   }
 
+  const dayOffCells = selectedCells.filter(cell => {
+    const key = cellKey(cell);
+    return !leaveCells.has(key) && !equalCell(cells.get(key) ?? null, dayOff);
+  });
+  const dayOffSkipped = selectedCells.filter(cell => leaveCells.has(cellKey(cell)));
+  const dayOffReplacements = dayOffCells.filter(cell => isShift(cells.get(cellKey(cell)) ?? null));
   const clearableCells = selectedCells.filter(cell => cells.get(cellKey(cell)) != null);
   const weekday = (date: string) => new Date(date).getUTCDay();
   const dayClass = (date: string) => [
@@ -426,7 +432,7 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
     ? leaveOn(data.leave, activeCell) ? 'approvedLeave'
       : scheduleConflict(activeCell, afterEdit, cell => cells.get(cellKey(cell)) ?? null, data.leave)
     : undefined;
-  const draftStatus = draft.length ? (editing ? t('Draft', 'ฉบับร่าง') : t('Unpublished', 'ยังไม่ประกาศ')) + ' · ' + draft.length : t('Published schedule', 'ตารางที่ประกาศแล้ว');
+  const draftStatus = draft.length ? (editing ? t('Draft', 'ฉบับร่าง') : t('Unpublished', 'ยังไม่ประกาศ')) + ' · ' + draft.length : '';
   const dateText = (date: string) => dayLabels.get(date) ?? formatPlannerDate(date, locale, { day: 'numeric', month: 'short' });
   const controlsLocked = busy || storageError && draft.length > 0;
 
@@ -439,23 +445,6 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
 
   return (
     <>
-      <div className={styles.actions}>
-        <span className={draft.length ? styles.draft : styles.badge}>{draftStatus}</span>
-        <button type="button" className={editing ? primary : button} disabled={busy}
-          aria-label={t('Edit mode', 'โหมดแก้ไข')} aria-pressed={editing}
-          onClick={() => { clearSelection(); setMode(undefined); setEditing(!editing); }}>
-          {editing ? <Pencil size={15} /> : <Eye size={15} />}
-          {editing ? t('Editing', 'กำลังแก้ไข') : t('View only', 'โหมดดู')}
-        </button>
-        {editing && <>
-          <button className={button} disabled={!data.branch || busy} onClick={() => open({ type: 'templates' })}><Layers size={15} />{t('Templates', 'แม่แบบกะ')}</button>
-          <button className={button} disabled={!people.length || busy} onClick={() => void copyPreviousPeriod()}>
-            <Copy size={15} />{t('Copy previous period', 'คัดลอกช่วงก่อนหน้า')}
-          </button>
-          <button className={primary} disabled={!draft.length || busy} onClick={() => open({ type: 'publish' })}>{t('Review & publish', 'ตรวจและประกาศ')}</button>
-        </>}
-      </div>
-
       <section className={styles.sheet} aria-label={t('Shift schedule', 'ตารางกะ')}>
         <div className={styles.toolbar}>
           <div className={styles.group}>
@@ -488,22 +477,63 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
               onChange={event => { updateFilters({ ...filters, byRole: event.target.value as typeof byRole }); clearSelection(); }}>
               <option value="all">{t('All roles', 'ทุกบทบาท')}</option><option value="driver">{t('Drivers', 'คนขับ')}</option><option value="leader">{t('Leaders', 'หัวหน้างาน')}</option>
             </select>}
+            <label className={styles.modeSwitch}>
+              <span>{t('View', 'ดู')}</span>
+              <input type="checkbox" role="switch" checked={editing} disabled={busy}
+                aria-label={t('Edit mode', 'โหมดแก้ไข')}
+                onChange={event => { clearSelection(); setMode(undefined); setEditing(event.target.checked); }} />
+              <span>{t('Edit', 'แก้ไข')}</span>
+            </label>
+            {draft.length > 0 && <span className={styles.draft}>{draftStatus}</span>}
+            {editing && <button className={primary} disabled={!draft.length || busy} onClick={() => open({ type: 'publish' })}
+              aria-label={t('Review & publish', 'ตรวจและประกาศ')}>{t('Publish', 'ประกาศ')}</button>}
           </div>
         </div>
 
-        {editing && <div className={styles.quick}>
-          <span>{t('Quick templates', 'แม่แบบกะ')}</span>
-          {data.templates.length
-            ? data.templates.map(item => <button key={item.id} className={button} onClick={() => open({ type: 'bulk' }, item.id)} disabled={!selection.length || busy}>
-              <span className={styles.swatch} style={{ backgroundColor: item.color }} />{item.name} <span className={styles.time}>{shiftTime(toShift(item))}</span>
-            </button>)
-            : <button className={button} disabled={!data.branch} onClick={() => open({ type: 'templates' })}>{t('Create a template', 'สร้างแม่แบบกะ')}</button>}
-          <button className={button + ' ' + styles.undo} disabled={!undo.length || busy} onClick={() => {
-            draftDirty.current = true;
-            setDraft(undo[undo.length - 1]);
-            setUndo(undo.slice(0, -1));
-            setNotice(t('Last draft action undone', 'ย้อนการแก้ไขฉบับร่างล่าสุดแล้ว'));
-          }}><Undo2 size={15} />{t('Undo', 'ย้อนกลับ')}</button>
+        {editing && <div className={styles.quick} role="group" aria-label={t('Quick shift tools', 'เครื่องมือจัดกะด่วน')}>
+          <span className={styles.selectionCount} aria-live="polite">{selection.length
+            ? selection.length + ' ' + t('selected', 'ช่องที่เลือก') : t('Select cells', 'เลือกช่อง')}</span>
+          <button type="button" className={button + ' ' + styles.iconButton} disabled={!selection.length || busy} onClick={clearSelection}
+            aria-label={t('Deselect', 'ยกเลิกการเลือก')} title={t('Deselect', 'ยกเลิกการเลือก')}><X size={14} /></button>
+          <div className={styles.toolsGroup}>
+            <button className={button} disabled={!dayOffCells.length || busy} onClick={() => open({ type: 'dayOff' })}>
+              <CalendarOff size={14} aria-hidden="true" />{t('Day off', 'วันหยุด')}
+            </button>
+            <button className={button + ' ' + styles.clearButton} disabled={!clearableCells.length || busy} onClick={() => open({ type: 'clear' })}>
+              <Eraser size={14} aria-hidden="true" />{t('Clear shift', 'ล้างกะ')}
+            </button>
+          </div>
+          <div className={styles.toolsGroup} role="group" aria-label={t('Quick templates', 'แม่แบบกะด่วน')}>
+            {data.templates.slice(0, 2).map(item => {
+              const time = shiftTime(toShift(item));
+              return <button key={item.id} className={button} onClick={() => open({ type: 'bulk' }, item.id)} disabled={!selection.length || busy}
+                title={item.name + ' · ' + time} aria-label={item.name + ' · ' + time}>
+                <span className={styles.swatch} style={{ backgroundColor: item.color }} />{item.name}
+              </button>;
+            })}
+            {data.templates.length > 2 && <button className={button} disabled={!selection.length || busy} onClick={() => open({ type: 'bulk' })}>
+              {t('More', 'เพิ่มเติม')}<ChevronDown size={13} aria-hidden="true" />
+            </button>}
+          </div>
+          <div className={styles.toolsGroup + ' ' + styles.utilities}>
+            <button className={button + ' ' + styles.iconButton} disabled={selectedCells.length !== 1 || busy}
+              aria-label={t('Edit cell', 'แก้ไขช่อง')} title={t('Edit cell', 'แก้ไขช่อง')} onClick={() => {
+                const cell = selectedCells[0];
+                const value = cells.get(cellKey(cell)) ?? null;
+                open({ type: 'cell', cell }, isShift(value) ? value.shiftTemplateId : value ? 'off' : '');
+              }}><Pencil size={14} /></button>
+            <button className={button + ' ' + styles.iconButton} disabled={!data.branch || busy} onClick={() => open({ type: 'templates' })}
+              aria-label={t('Templates', 'แม่แบบกะ')} title={t('Templates', 'แม่แบบกะ')}><Layers size={14} /></button>
+            <button className={button + ' ' + styles.iconButton} disabled={!people.length || busy} onClick={() => void copyPreviousPeriod()}
+              aria-label={t('Copy previous period', 'คัดลอกช่วงก่อนหน้า')} title={t('Copy previous period', 'คัดลอกช่วงก่อนหน้า')}><Copy size={14} /></button>
+            <button className={button + ' ' + styles.iconButton} disabled={!undo.length || busy}
+              aria-label={t('Undo', 'ย้อนกลับ')} title={t('Undo', 'ย้อนกลับ')} onClick={() => {
+                draftDirty.current = true;
+                setDraft(undo[undo.length - 1]);
+                setUndo(undo.slice(0, -1));
+                setNotice(t('Last draft action undone', 'ย้อนการแก้ไขฉบับร่างล่าสุดแล้ว'));
+              }}><Undo2 size={14} /></button>
+          </div>
         </div>}
 
         <div ref={scroller} className={styles.gridScroll}>
@@ -623,19 +653,6 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
           {!people.length && <p className={styles.status}>{t('No staff match this view.', 'ไม่มีพนักงานในมุมมองนี้')}</p>}
         </div>
 
-        {editing && <div className={styles.selectionBar}>
-          <strong aria-live="polite">{selection.length ? selection.length + ' ' + t('cells selected', 'ช่องที่เลือก') : t('Select employees and dates', 'เลือกพนักงานและวันที่')}</strong>
-          <div className={styles.group}>
-            <button className={button} disabled={!selection.length} onClick={clearSelection}>{t('Deselect', 'ยกเลิกการเลือก')}</button>
-            <button className={button + ' ' + styles.clearButton} disabled={!clearableCells.length || busy} onClick={() => open({ type: 'clear' })}>{t('Clear shifts', 'ล้างกะ')}</button>
-            <button className={button} disabled={selectedCells.length !== 1} onClick={() => {
-              const cell = selectedCells[0];
-              const value = cells.get(cellKey(cell)) ?? null;
-              open({ type: 'cell', cell }, isShift(value) ? value.shiftTemplateId : value ? 'off' : '');
-            }}>{t('Edit cell', 'แก้ไขช่อง')}</button>
-            <button className={primary} disabled={!selection.length || !data.templates.length} onClick={() => open({ type: 'bulk' }, data.templates[0]?.id)}>{t('Apply template', 'ใส่แม่แบบกะ')}</button>
-          </div>
-        </div>}
       </section>
 
       <footer className={styles.footer}>
@@ -682,6 +699,23 @@ function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEdi
               .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
         {editConflict && <p role="alert" className={styles.error}>{message(editConflict, t)}</p>}
+      </PlannerDrawer>}
+
+      {mode?.type === 'dayOff' && <PlannerDrawer title={t('Set day off', 'กำหนดวันหยุด')} close={() => setMode(undefined)} t={t} footer={<>
+        <button className={button} onClick={() => setMode(undefined)}>{t('Cancel', 'ยกเลิก')}</button>
+        <button className={primary} disabled={!dayOffCells.length} onClick={() => applyEdits(dayOffCells.map(cell => ({ cell, value: dayOff })))}>
+          {t('Apply to draft', 'ใส่ลงฉบับร่าง')} · {dayOffCells.length}
+        </button>
+      </>}>
+        <div className={styles.metrics}>
+          <div><strong>{dayOffCells.length}</strong>{t('Days off to set', 'วันที่จะลงวันหยุด')}</div>
+          <div><strong>{dayOffReplacements.length}</strong>{t('Shifts to replace', 'กะที่จะถูกแทน')}</div>
+          <div><strong>{dayOffSkipped.length}</strong>{t('Approved leave skipped', 'ข้ามวันลาที่อนุมัติ')}</div>
+        </div>
+        {dayOffReplacements.length > 0 && conflictList(dayOffReplacements.map(cell => ({
+          cell, reason: t('Replace shift with day off', 'แทนกะด้วยวันหยุด'),
+        })))}
+        {dayOffSkipped.length > 0 && conflictList(dayOffSkipped.map(cell => ({ cell, reason: 'approvedLeave' })))}
       </PlannerDrawer>}
 
       {mode?.type === 'clear' && <PlannerDrawer title={t('Clear selected shifts', 'ล้างกะที่เลือก')} close={() => setMode(undefined)} t={t} footer={<>
