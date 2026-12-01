@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { badRequest, conflict, forbidden, notFound } from '@/lib/api-errors';
 import type { TokenPayload } from '@/lib/jwt-auth';
 import {
-  cellKey, equalCell, isShift, leaveOn, mondayOf, moveDate, scheduleConflict,
-  type PlannerLeave, type PlannerPerson, type PlannerShift, type PlannerTemplate, type PlannerWeek, type ShiftCell,
+  cellKey, equalCell, isShift, leaveOn, mondayOf, moveDate, plannerRange, scheduleConflict,
+  type PlannerLeave, type PlannerPeriod, type PlannerPerson, type PlannerShift, type PlannerTemplate, type PlannerWeek, type ShiftCell,
 } from '@/lib/shift-planner';
 import type { plannerPublish, plannerTemplate } from '@/lib/validations/shift-planner.schema';
 import { Leader } from '@/models/Leader';
@@ -39,11 +39,11 @@ async function roster(actor: Actor, branch: string, session?: ClientSession) {
     status: 'active',
     branch: branchFilter(branch),
     role: actor.role === 'admin' ? { $in: allRoles } : 'driver',
-  }).select('name surname lineDisplayName employeeId branch role').session(session ?? null).lean();
+  }).select('name surname lineDisplayName lineProfileImage employeeId branch role').session(session ?? null).lean();
   const rows: PlannerPerson[] = people.map(person => ({
     id: String(person._id),
     name: [person.name, person.surname].filter(Boolean).join(' ') || person.lineDisplayName,
-    employeeId: person.employeeId, role: person.role === 'leader' ? 'leader' : 'driver', branch,
+    employeeId: person.employeeId, lineProfileImage: person.lineProfileImage, role: person.role === 'leader' ? 'leader' : 'driver', branch,
   }));
 
   if (actor.role === 'admin') {
@@ -105,6 +105,25 @@ function readShifts(schedules: Pick<IWorkSchedule, 'userId' | 'entries' | 'daysO
   return shifts;
 }
 
+type ScheduleWindow = Pick<IWorkSchedule, 'userId' | 'entries' | 'daysOff'>;
+
+function scheduleWindow(userIds: string[], start: string, end: string) {
+  return WorkSchedule.aggregate<ScheduleWindow>([
+    { $match: { userId: { $in: userIds } } },
+    { $project: {
+      userId: 1,
+      entries: { $filter: {
+        input: { $ifNull: ['$entries', []] }, as: 'entry',
+        cond: { $and: [{ $gte: ['$$entry.date', start] }, { $lte: ['$$entry.date', end] }] },
+      } },
+      daysOff: { $filter: {
+        input: { $ifNull: ['$daysOff', []] }, as: 'date',
+        cond: { $and: [{ $gte: ['$$date', start] }, { $lte: ['$$date', end] }] },
+      } },
+    } },
+  ]);
+}
+
 async function approvedLeave(userIds: string[], start: string, end: string, session?: ClientSession): Promise<PlannerLeave[]> {
   // Leave records historically used both ObjectIds and string IDs.
   const references = userIds.flatMap(id => [id, new mongoose.Types.ObjectId(id)]);
@@ -122,17 +141,17 @@ async function approvedLeave(userIds: string[], start: string, end: string, sess
 }
 
 export class ShiftPlannerService {
-  static async week(actor: Actor, date: string, requested?: string): Promise<PlannerWeek> {
-    const start = mondayOf(date);
+  static async week(actor: Actor, date: string, requested?: string, period: PlannerPeriod = 'week'): Promise<PlannerWeek> {
+    const { start, end } = plannerRange(date, period);
     const actorBranch = await resolveBranch(actor, requested);
     const branches = actor.role === 'admin' ? await branchesForAdmin() : [actorBranch];
     const branch = branches.includes(actorBranch) ? actorBranch : branches[0] ?? '';
     const people = branch ? await roster(actor, branch) : [];
     const ids = people.map(person => person.id);
     const from = moveDate(start, -1);
-    const through = moveDate(start, 7);
+    const through = moveDate(end, 1);
     const [schedules, leave, templates] = await Promise.all([
-      WorkSchedule.find({ userId: { $in: ids } }).select('userId entries daysOff').lean(),
+      scheduleWindow(ids, from, through),
       approvedLeave(ids, from, through),
       ShiftTemplate.find({ archived: { $ne: true }, $or: [{ branch: branchFilter(branch) }, { branch: null }] })
         .sort({ createdAt: 1 }).lean(),
@@ -148,11 +167,11 @@ export class ShiftPlannerService {
   static async personal(actor: Actor, date: string) {
     const start = mondayOf(date);
     const end = moveDate(start, 6);
-    const [schedule, leave] = await Promise.all([
-      WorkSchedule.findOne({ userId: actor.userId }).select('userId entries daysOff').lean(),
+    const [schedules, leave] = await Promise.all([
+      scheduleWindow([actor.userId], start, end),
       mongoose.isValidObjectId(actor.userId) ? approvedLeave([actor.userId], start, end) : [],
     ]);
-    return { shifts: readShifts(schedule ? [schedule] : [], start, end), leave, actorId: actor.userId };
+    return { shifts: readShifts(schedules, start, end), leave, actorId: actor.userId };
   }
 
   static async saveTemplate(actor: Actor, input: z.infer<typeof plannerTemplate>) {
@@ -182,12 +201,11 @@ export class ShiftPlannerService {
   }
 
   static async publish(actor: Actor, input: z.infer<typeof plannerPublish>) {
-    const start = mondayOf(input.week);
-    const end = moveDate(start, 6);
+    const { start, end } = plannerRange(input.week, input.period);
     const keys = new Set<string>();
     for (const change of input.changes) {
       const key = cellKey(change);
-      if (keys.has(key) || change.date < start || change.date > end) throw badRequest('Invalid or duplicate date in this week.');
+      if (keys.has(key) || change.date < start || change.date > end) throw badRequest('Invalid or duplicate date in this period.');
       keys.add(key);
     }
     const ids = [...new Set(input.changes.map(change => change.userId))];

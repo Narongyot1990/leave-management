@@ -1,14 +1,15 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Layers, Search, Undo2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eye, Layers, Maximize2, Minimize2, Pencil, Search, Undo2 } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
+import UserAvatar from '@/components/UserAvatar';
 import { useAccountLanguage } from '@/components/LanguageProvider';
 import {
-  bangkokToday, cellKey, equalCell, isShift, leaveOn, mondayOf, moveDate, previewAssignments,
+  adjacentPlannerPeriod, bangkokToday, cellKey, equalCell, isShift, leaveOn, mondayOf, moveDate, plannerRange, previewAssignments,
   scheduleConflict, shiftTime, toShift,
-  type CellLocation, type PlannerRole, type PlannerTemplate, type PlannerWeek, type ShiftCell, type ShiftChange, type ShiftConflict,
+  type CellLocation, type PlannerPeriod, type PlannerRole, type PlannerTemplate, type PlannerWeek, type ShiftCell, type ShiftChange, type ShiftConflict,
 } from '@/lib/shift-planner';
 import { PlannerDrawer, TemplateEditor } from './ShiftPlannerDialogs';
 import styles from './ShiftPlanner.module.css';
@@ -20,10 +21,11 @@ const button = styles.button;
 const primary = button + ' ' + styles.primary;
 type Preview = ReturnType<typeof previewAssignments>;
 type PublishConflict = CellLocation & { reason: string };
-type Mode = { type: 'templates' | 'bulk' | 'publish' } | { type: 'cell'; cell: CellLocation };
+type Filters = { search: string; byRole: PlannerRole | 'all'; collapsed: PlannerRole[] };
+type Mode = { type: 'templates' | 'bulk' | 'clear' | 'publish' } | { type: 'cell'; cell: CellLocation };
 
-function weekUrl(week: string, branch: string) {
-  return '/api/shift-planner?' + new URLSearchParams({ week, ...(branch ? { branch } : {}) });
+function periodUrl(week: string, branch: string, period: PlannerPeriod) {
+  return '/api/shift-planner?' + new URLSearchParams({ week, period, ...(branch ? { branch } : {}) });
 }
 
 function message(reason: string, t: Translate) {
@@ -40,34 +42,35 @@ function message(reason: string, t: Translate) {
 export default function ShiftPlanner({ role }: { role: 'admin' | 'leader' }) {
   const language = useAccountLanguage()?.language ?? (role === 'admin' ? 'en' : 'th');
   const t: Translate = (en, th) => language === 'en' ? en : th;
-  const [week, setWeek] = useState(() => mondayOf(bangkokToday()));
+  const [date, setDate] = useState(bangkokToday);
+  const [period, setPeriod] = useState<PlannerPeriod>('week');
+  const [editing, setEditing] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [filters, setFilters] = useState<Filters>({ search: '', byRole: 'all', collapsed: [] });
+  const { start } = plannerRange(date, period);
   const [branch, setBranch] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const requestKey = week + '/' + branch + '/' + attempt;
+  const requestKey = start + '/' + period + '/' + branch + '/' + attempt;
   const [result, setResult] = useState<{ key: string; data?: PlannerWeek; error?: string }>();
 
   useEffect(() => {
     const controller = new AbortController();
-    plannerRequest<PlannerWeek>(weekUrl(week, branch), { signal: controller.signal })
+    plannerRequest<PlannerWeek>(periodUrl(start, branch, period), { signal: controller.signal })
       .then(data => { if (!controller.signal.aborted) setResult({ key: requestKey, data }); })
       .catch(error => { if (!controller.signal.aborted) setResult({ key: requestKey, error: error.message }); });
     return () => controller.abort();
-  }, [branch, week, requestKey]);
+  }, [branch, start, period, requestKey]);
 
   const current = result?.key === requestKey ? result : undefined;
   return (
-    <div className={styles.shell} lang={language}>
-      <Sidebar role={role} />
+    <div className={styles.shell + (wide ? ' ' + styles.wide : '')} lang={language}>
+      {!wide && <Sidebar role={role} />}
       <main className={styles.workspace}>
-        <header className={styles.heading}>
-          <p className={styles.breadcrumb}>{t('Operations / Schedule', 'ปฏิบัติการ / ตารางกะ')}</p>
-          <h1>{t('Shift Planner', 'จัดตารางกะ')}</h1>
-          <p>{t('Plan and publish shifts by branch.', 'วางแผนและประกาศตารางกะตามสาขา')}</p>
-        </header>
+        <h1 className="sr-only">{t('Shift Planner', 'จัดตารางกะ')}</h1>
         {current?.data ? (
-          <PlannerBoard key={current.data.actorId + '/' + current.data.branch + '/' + week}
-            initial={current.data} role={role} week={week} locale={language === 'en' ? 'en-GB' : 'th-TH'}
-            t={t} changeWeek={setWeek} changeBranch={setBranch} />
+          <PlannerBoard key={current.data.actorId + '/' + current.data.branch + '/' + start + '/' + period}
+            initial={current.data} role={role} week={start} period={period} anchorDate={date} editing={editing} setEditing={setEditing} wide={wide} setWide={setWide} locale={language === 'en' ? 'en-GB' : 'th-TH'}
+            t={t} filters={filters} updateFilters={setFilters} changeDate={setDate} changePeriod={setPeriod} changeBranch={setBranch} />
         ) : <section className={styles.status} role={current?.error ? 'alert' : 'status'}>
           {current?.error || t('Loading schedule…', 'กำลังโหลดตารางกะ…')}
           {current?.error && <button className={button} onClick={() => setAttempt(n => n + 1)}>{t('Retry', 'ลองใหม่')}</button>}
@@ -90,14 +93,15 @@ function loadDraft(key: string): ShiftChange[] {
   }
 }
 
-function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch }: {
-  initial: PlannerWeek; role: 'admin' | 'leader'; week: string; locale: string; t: Translate;
-  changeWeek: (week: string) => void; changeBranch: (branch: string) => void;
+function PlannerBoard({ initial, role, week, period, anchorDate, editing, setEditing, wide, setWide, locale, t, filters, updateFilters, changeDate, changePeriod, changeBranch }: {
+  initial: PlannerWeek; role: 'admin' | 'leader'; week: string; period: PlannerPeriod; anchorDate: string; locale: string; t: Translate;
+  editing: boolean; setEditing: (editing: boolean) => void;
+  wide: boolean; setWide: (wide: boolean) => void;
+  filters: Filters; updateFilters: (filters: Filters) => void;
+  changeDate: (date: string) => void; changePeriod: (period: PlannerPeriod) => void; changeBranch: (branch: string) => void;
 }) {
   const [data, setData] = useState(initial);
-  const [search, setSearch] = useState('');
-  const [byRole, setByRole] = useState<PlannerRole | 'all'>('all');
-  const [collapsed, setCollapsed] = useState<PlannerRole[]>([]);
+  const { search, byRole, collapsed } = filters;
   const [selection, setSelection] = useState<string[]>([]);
   const [focus, setFocus] = useState('');
   const anchor = useRef<CellLocation | null>(null);
@@ -105,8 +109,14 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
   const dragOrigin = useRef<CellLocation | null>(null);
   const dragging = useRef(false);
   const grid = useRef<HTMLTableElement>(null);
-  const draftKey = 'fls-planner:v1:' + initial.actorId + '/' + initial.branch + '/' + week;
-  const [draft, setDraft] = useState<ShiftChange[]>(() => loadDraft(draftKey));
+  const scroller = useRef<HTMLDivElement>(null);
+  const { end, days: length } = plannerRange(week, period);
+  const days = useMemo(() => Array.from({ length }, (_, i) => moveDate(week, i)), [length, week]);
+  const draftPrefix = 'fls-planner:v1:' + initial.actorId + '/' + initial.branch + '/';
+  const draftWeeks = useMemo(() => [...new Set(days.map(mondayOf))], [days]);
+  const [draft, setDraft] = useState<ShiftChange[]>(() => draftWeeks.flatMap(start =>
+    loadDraft(draftPrefix + start).filter(change => change.date >= week && change.date <= end)));
+  const draftDirty = useRef(false);
   const [undo, setUndo] = useState<ShiftChange[][]>([]);
   const [notice, setNotice] = useState('');
   const [storageError, setStorageError] = useState(false);
@@ -116,32 +126,56 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [conflicts, setConflicts] = useState<PublishConflict[]>([]);
-  const days = Array.from({ length: 7 }, (_, i) => moveDate(week, i));
   const people = data.people.filter(person => (byRole === 'all' || byRole === person.role)
     && (person.name + ' ' + (person.employeeId ?? '')).toLowerCase().includes(search.trim().toLowerCase()));
   const visible = people.filter(person => !collapsed.includes(person.role));
   const selectedKeys = new Set(selection);
   const peopleById = new Map(data.people.map(person => [person.id, person]));
+  const today = bangkokToday();
   const dayLabels = new Map(days.map(date => [date, formatPlannerDate(date, locale, { day: 'numeric', month: 'short' })]));
   const firstCell = visible[0] ? cellKey({ userId: visible[0].id, date: week }) : '';
 
   const published = useMemo(() => new Map(data.shifts.map(shift => [cellKey(shift), shift.value as ShiftCell])), [data.shifts]);
   const draftMap = useMemo(() => new Map(draft.map(change => [cellKey(change), change])), [draft]);
   const cells = useMemo(() => {
+    if (!editing) return published;
     const combined = new Map(published);
     for (const item of draft) combined.set(cellKey(item), item.after);
     return combined;
-  }, [draft, published]);
+  }, [draft, editing, published]);
+
+  const leaveCells = useMemo(() => {
+    const index = new Set<string>();
+    for (const leave of data.leave) {
+      for (const date of days) {
+        if (leave.start <= date && date <= leave.end) index.add(cellKey({ userId: leave.userId, date }));
+      }
+    }
+    return index;
+  }, [data.leave, days]);
 
   useEffect(() => {
+    if (!draftDirty.current) return;
     try {
-      if (draft.length) localStorage.setItem(draftKey, JSON.stringify(draft));
-      else localStorage.removeItem(draftKey);
+      const byWeek = new Map<string, ShiftChange[]>();
+      for (const change of draft) {
+        const start = mondayOf(change.date);
+        const entries = byWeek.get(start) ?? [];
+        entries.push(change);
+        byWeek.set(start, entries);
+      }
+      for (const start of draftWeeks) {
+        const key = draftPrefix + start;
+        const outside = loadDraft(key).filter(change => change.date < week || change.date > end);
+        const entries = [...outside, ...(byWeek.get(start) ?? [])];
+        if (entries.length) localStorage.setItem(key, JSON.stringify(entries));
+        else localStorage.removeItem(key);
+      }
+      draftDirty.current = false;
     } catch {
-      // The draft stays active in this tab if browser storage is unavailable.
       queueMicrotask(() => setStorageError(true));
     }
-  }, [draft, draftKey]);
+  }, [draft, draftPrefix, draftWeeks, end, week]);
 
   useEffect(() => {
     function stopDrag() { dragOrigin.current = null; }
@@ -153,7 +187,20 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
     };
   }, []);
 
+  useEffect(() => {
+    const viewport = scroller.current;
+    const header = grid.current?.querySelector<HTMLElement>('[data-date="' + anchorDate + '"]');
+    const staff = grid.current?.querySelector('thead th');
+    if (!viewport || !header || !staff) return;
+    const cell = header.getBoundingClientRect();
+    const edge = viewport.getBoundingClientRect();
+    if (cell.left < edge.left + staff.getBoundingClientRect().width || cell.right > edge.right) {
+      viewport.scrollLeft += cell.left - edge.left - staff.getBoundingClientRect().width;
+    }
+  }, [anchorDate]);
+
   function changeDraft(next: ShiftChange[]) {
+    draftDirty.current = true;
     setUndo(stack => [...stack.slice(-19), draft]);
     setDraft(next);
   }
@@ -203,6 +250,7 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
   }
 
   function open(next: Mode, template = '') {
+    if (!editing) return;
     setFailure('');
     setConflicts([]);
     setChoice(template);
@@ -241,15 +289,20 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
     setCopyPreview([...previewAssignments(eligible, cells, data.leave), ...excluded]);
   }
 
-  async function copyLastWeek() {
-    if (busy || !data.branch) return;
+  async function copyPreviousPeriod() {
+    if (!editing || busy || !data.branch) return;
     setBusy(true);
     setNotice('');
     try {
-      const previous = await plannerRequest<PlannerWeek>(weekUrl(moveDate(week, -7), data.branch));
+      const previousStart = adjacentPlannerPeriod(week, period, -1);
+      const previousDays = plannerRange(previousStart, period).days;
+      const dates = new Map(days.slice(0, previousDays).map((date, index) => [moveDate(previousStart, index), date]));
+      const previous = await plannerRequest<PlannerWeek>(periodUrl(previousStart, data.branch, period));
       const peopleInView = new Set(visible.map(person => person.id));
-      const candidates = previous.shifts.filter(shift => shift.date >= moveDate(week, -7) && shift.date < week && peopleInView.has(shift.userId))
-        .map(shift => ({ cell: { userId: shift.userId, date: moveDate(shift.date, 7) }, value: shift.value }));
+      const candidates = previous.shifts.flatMap(shift => {
+        const date = dates.get(shift.date);
+        return date && peopleInView.has(shift.userId) ? [{ cell: { userId: shift.userId, date }, value: shift.value }] : [];
+      });
       showCopyPreview(candidates);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : t('Copy failed', 'คัดลอกไม่สำเร็จ'));
@@ -258,7 +311,7 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
 
   const clipboardType = 'application/x-fls-shifts+json';
   function copyCells(event: ClipboardEvent<HTMLTableElement>) {
-    if (!selectedCells.length) return;
+    if (!editing || !selectedCells.length) return;
     const rows = visible.filter(person => selectedCells.some(cell => person.id === cell.userId));
     const columns = days.filter(date => selectedCells.some(cell => cell.date === date));
     const matrix = rows.map(person => columns.map(date => {
@@ -273,6 +326,7 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
   }
 
   function pasteCells(event: ClipboardEvent<HTMLTableElement>) {
+    if (!editing) return;
     const raw = event.clipboardData.getData(clipboardType);
     if (!raw) return;
     const [userId, date] = (focus || firstCell).split('/');
@@ -285,7 +339,7 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
       if (!Array.isArray(matrix) || !matrix.every(row => Array.isArray(row) && row.every(validClipboardCell))) return;
     } catch { return; }
     if (matrix.length + rowStart > visible.length || matrix.some(row => row.length + dayStart > days.length)) {
-      setNotice(t('The copied range does not fit this week or staff list.', 'ช่วงที่คัดลอกเกินขอบเขตของสัปดาห์หรือรายชื่อที่แสดง'));
+      setNotice(t('The copied range does not fit this date range or staff list.', 'ช่วงที่คัดลอกเกินขอบเขตของช่วงวันที่หรือรายชื่อที่แสดง'));
       return;
     }
     event.preventDefault();
@@ -310,7 +364,7 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
     setConflicts([]);
     try {
       const result = await plannerRequest<{ published: number }>('/api/shift-planner', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ week, branch: data.branch, changes: draft }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ week, period, branch: data.branch, changes: draft }),
       });
       const merged = new Map<string, PlannerWeek['shifts'][number]>(data.shifts.map(shift => [cellKey(shift), shift]));
       for (const change of draft) {
@@ -318,6 +372,7 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
         else merged.delete(cellKey(change));
       }
       setData({ ...data, shifts: [...merged.values()] });
+      draftDirty.current = true;
       setDraft([]);
       setUndo([]);
       setMode(undefined);
@@ -331,7 +386,7 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
   async function refreshConflicts() {
     setBusy(true);
     try {
-      const updated = await plannerRequest<PlannerWeek>(weekUrl(week, data.branch));
+      const updated = await plannerRequest<PlannerWeek>(periodUrl(week, data.branch, period));
       const conflicted = new Set(conflicts.map(cellKey));
       setData(updated);
       changeDraft(draft.filter(change => !conflicted.has(cellKey(change))));
@@ -358,13 +413,20 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
     setSelection(keys.every(key => selectedKeys.has(key)) && keys.length === selection.length && !extend ? [] : keys);
   }
 
+  const clearableCells = selectedCells.filter(cell => cells.get(cellKey(cell)) != null);
+  const weekday = (date: string) => new Date(date).getUTCDay();
+  const dayClass = (date: string) => [
+    weekday(date) === 0 || weekday(date) === 6 ? styles.weekend : '',
+    date !== week && weekday(date) === 1 ? styles.weekStart : '',
+  ].join(' ');
+
   const activeCell = mode?.type === 'cell' ? mode.cell : undefined;
   const afterEdit = choice === 'clear' ? null : choice === 'off' ? dayOff : template ? toShift(template) : undefined;
   const editConflict = activeCell && afterEdit
     ? leaveOn(data.leave, activeCell) ? 'approvedLeave'
       : scheduleConflict(activeCell, afterEdit, cell => cells.get(cellKey(cell)) ?? null, data.leave)
     : undefined;
-  const draftStatus = draft.length ? t('Draft', 'ฉบับร่าง') + ' · ' + draft.length : t('Published schedule', 'ตารางที่ประกาศแล้ว');
+  const draftStatus = draft.length ? (editing ? t('Draft', 'ฉบับร่าง') : t('Unpublished', 'ยังไม่ประกาศ')) + ' · ' + draft.length : t('Published schedule', 'ตารางที่ประกาศแล้ว');
   const dateText = (date: string) => dayLabels.get(date) ?? formatPlannerDate(date, locale, { day: 'numeric', month: 'short' });
   const controlsLocked = busy || storageError && draft.length > 0;
 
@@ -379,37 +441,57 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
     <>
       <div className={styles.actions}>
         <span className={draft.length ? styles.draft : styles.badge}>{draftStatus}</span>
-        <button className={button} disabled={!data.branch || busy} onClick={() => open({ type: 'templates' })}><Layers size={15} />{t('Templates', 'แม่แบบกะ')}</button>
-        <button className={button} disabled={!people.length || busy} onClick={() => void copyLastWeek()}><Copy size={15} />{t('Copy last week', 'คัดลอกสัปดาห์ก่อน')}</button>
-        <button className={primary} disabled={!draft.length || busy} onClick={() => open({ type: 'publish' })}>{t('Review & publish', 'ตรวจและประกาศ')}</button>
+        <button type="button" className={editing ? primary : button} disabled={busy}
+          aria-label={t('Edit mode', 'โหมดแก้ไข')} aria-pressed={editing}
+          onClick={() => { clearSelection(); setMode(undefined); setEditing(!editing); }}>
+          {editing ? <Pencil size={15} /> : <Eye size={15} />}
+          {editing ? t('Editing', 'กำลังแก้ไข') : t('View only', 'โหมดดู')}
+        </button>
+        {editing && <>
+          <button className={button} disabled={!data.branch || busy} onClick={() => open({ type: 'templates' })}><Layers size={15} />{t('Templates', 'แม่แบบกะ')}</button>
+          <button className={button} disabled={!people.length || busy} onClick={() => void copyPreviousPeriod()}>
+            <Copy size={15} />{t('Copy previous period', 'คัดลอกช่วงก่อนหน้า')}
+          </button>
+          <button className={primary} disabled={!draft.length || busy} onClick={() => open({ type: 'publish' })}>{t('Review & publish', 'ตรวจและประกาศ')}</button>
+        </>}
       </div>
 
-      <section className={styles.sheet} aria-label={t('Weekly schedule', 'ตารางกะรายสัปดาห์')}>
+      <section className={styles.sheet} aria-label={t('Shift schedule', 'ตารางกะ')}>
         <div className={styles.toolbar}>
           <div className={styles.group}>
-            <button className={button} disabled={controlsLocked} onClick={() => changeWeek(moveDate(week, -7))} aria-label={t('Previous week', 'สัปดาห์ก่อน')}><ChevronLeft size={16} /></button>
-            <button className={button} disabled={controlsLocked} onClick={() => changeWeek(moveDate(week, 7))} aria-label={t('Next week', 'สัปดาห์ถัดไป')}><ChevronRight size={16} /></button>
-            <strong>{dateText(week)} – {formatPlannerDate(days[6], locale, { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
-            <button className={button} disabled={controlsLocked} onClick={() => changeWeek(mondayOf(bangkokToday()))}>{t('Today', 'วันนี้')}</button>
-            <input className={styles.dateInput} type="date" value={week} aria-label={t('Jump to week', 'ไปยังสัปดาห์')}
-              disabled={controlsLocked} onChange={event => { if (event.target.value) changeWeek(mondayOf(event.target.value)); }} />
+            <button className={button} disabled={controlsLocked} onClick={() => changeDate(adjacentPlannerPeriod(week, period, -1))} aria-label={t('Previous period', 'ช่วงก่อนหน้า')}><ChevronLeft size={16} /></button>
+            <button className={button} disabled={controlsLocked} onClick={() => changeDate(adjacentPlannerPeriod(week, period, 1))} aria-label={t('Next period', 'ช่วงถัดไป')}><ChevronRight size={16} /></button>
+            <strong>{period === 'month' ? formatPlannerDate(week, locale, { month: 'long', year: 'numeric' })
+              : dateText(week) + ' – ' + formatPlannerDate(end, locale, { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+            <button className={button} disabled={controlsLocked} onClick={() => changeDate(bangkokToday())}>{t('Today', 'วันนี้')}</button>
+            <input className={styles.dateInput} type="date" value={anchorDate} aria-label={t('Jump to date', 'ไปยังวันที่')}
+              disabled={controlsLocked} onChange={event => { if (event.target.value) changeDate(event.target.value); }} />
+            <select className={button} disabled={controlsLocked} value={period} aria-label={t('Date range', 'ช่วงวันที่')}
+              onChange={event => changePeriod(event.target.value as PlannerPeriod)}>
+              <option value="week">{t('Week', 'สัปดาห์')}</option>
+              <option value="twoWeeks">{t('2 weeks', '2 สัปดาห์')}</option>
+              <option value="month">{t('Month', 'เดือน')}</option>
+            </select>
+            <button className={button} type="button" aria-label={t('Expand table', 'ขยายพื้นที่ตาราง')} aria-pressed={wide} onClick={() => setWide(!wide)}>
+              {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+            </button>
           </div>
           <div className={styles.group}>
             <label className={styles.search}><Search size={14} /><input type="search" value={search} aria-label={t('Find employee', 'ค้นหาพนักงาน')}
-              placeholder={t('Find employee…', 'ค้นหาพนักงาน…')} onChange={event => { setSearch(event.target.value); clearSelection(); }} /></label>
+              placeholder={t('Find employee…', 'ค้นหาพนักงาน…')} onChange={event => { updateFilters({ ...filters, search: event.target.value }); clearSelection(); }} /></label>
             <select className={button} aria-label={t('Branch', 'สาขา')} value={data.branch} disabled={role === 'leader' || controlsLocked || !data.branches.length}
               onChange={event => changeBranch(event.target.value)}>
               {!data.branches.length && <option value="">{t('No branches', 'ไม่มีสาขา')}</option>}
               {data.branches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
             </select>
             {role === 'admin' && <select className={button} value={byRole} aria-label={t('Employee role', 'บทบาทพนักงาน')}
-              onChange={event => { setByRole(event.target.value as typeof byRole); clearSelection(); }}>
+              onChange={event => { updateFilters({ ...filters, byRole: event.target.value as typeof byRole }); clearSelection(); }}>
               <option value="all">{t('All roles', 'ทุกบทบาท')}</option><option value="driver">{t('Drivers', 'คนขับ')}</option><option value="leader">{t('Leaders', 'หัวหน้างาน')}</option>
             </select>}
           </div>
         </div>
 
-        <div className={styles.quick}>
+        {editing && <div className={styles.quick}>
           <span>{t('Quick templates', 'แม่แบบกะ')}</span>
           {data.templates.length
             ? data.templates.map(item => <button key={item.id} className={button} onClick={() => open({ type: 'bulk' }, item.id)} disabled={!selection.length || busy}>
@@ -417,25 +499,39 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
             </button>)
             : <button className={button} disabled={!data.branch} onClick={() => open({ type: 'templates' })}>{t('Create a template', 'สร้างแม่แบบกะ')}</button>}
           <button className={button + ' ' + styles.undo} disabled={!undo.length || busy} onClick={() => {
+            draftDirty.current = true;
             setDraft(undo[undo.length - 1]);
             setUndo(undo.slice(0, -1));
             setNotice(t('Last draft action undone', 'ย้อนการแก้ไขฉบับร่างล่าสุดแล้ว'));
           }}><Undo2 size={15} />{t('Undo', 'ย้อนกลับ')}</button>
-        </div>
+        </div>}
 
-        <div className={styles.gridScroll}>
-          <table ref={grid} className={styles.grid} onCopy={copyCells} onPaste={pasteCells}>
+        <div ref={scroller} className={styles.gridScroll}>
+          <table ref={grid} className={styles.grid + (period !== 'week' ? ' ' + styles.compactGrid : '') + (period === 'month' && wide ? ' ' + styles.denseMonth : '')}
+            style={{ minWidth: 150 + days.length * (period === 'week' ? 79 : period === 'month' && wide ? 40 : 58) }} onCopy={editing ? copyCells : undefined} onPaste={editing ? pasteCells : undefined}>
             <thead><tr>
               <th scope="col" className={styles.employee}>{t('Employee', 'พนักงาน')}<small>{people.length} {t('people', 'คน')}</small></th>
-              {days.map((date, index) => <th key={date} scope="col" aria-current={date === bangkokToday() ? 'date' : undefined} className={index >= 5 ? styles.weekend : undefined}>
-                <button type="button" className={styles.columnDay} disabled={!visible.length}
-                  aria-pressed={visible.length > 0 && visible.every(person => selectedKeys.has(cellKey({ userId: person.id, date })))}
-                  aria-label={t('Select all visible staff for ', 'เลือกพนักงานที่แสดงทั้งหมดสำหรับ ') + dateText(date)}
-                  onClick={event => selectDays(index, event.shiftKey)}>
-                  {formatPlannerDate(date, locale, { weekday: 'short', day: 'numeric' })}
-                  <small>{people.filter(person => isShift(cells.get(cellKey({ userId: person.id, date })) ?? null)).length} {t('scheduled', 'คนลงกะ')}</small>
-                </button>
-              </th>)}
+              {days.map((date, index) => {
+                const label = formatPlannerDate(date, locale, { weekday: 'short', day: 'numeric' });
+                let count = 0;
+                let unavailable = 0;
+                for (const person of visible) {
+                  const key = cellKey({ userId: person.id, date });
+                  if (!isShift(cells.get(key) ?? null)) continue;
+                  if (leaveCells.has(key)) unavailable++;
+                  else count++;
+                }
+                const summary = <small>{count} {t('scheduled', 'คนลงกะ')}{unavailable > 0 && <span
+                  className={styles.staffWarning} title={t('Shift assigned on approved leave', 'มีกะตรงกับวันลาที่อนุมัติ')}> · !{unavailable}</span>}</small>;
+                return <th key={date} data-date={date} scope="col" aria-current={date === today ? 'date' : undefined} className={dayClass(date)}>
+                  {editing ? <button type="button" className={styles.columnDay} disabled={!visible.length}
+                    aria-pressed={visible.length > 0 && visible.every(person => selectedKeys.has(cellKey({ userId: person.id, date })))}
+                    aria-label={t('Select all visible staff for ', 'เลือกพนักงานที่แสดงทั้งหมดสำหรับ ') + dateText(date)}
+                    onClick={event => selectDays(index, event.shiftKey)}>
+                    {label}{summary}
+                  </button> : <span className={styles.columnLabel}>{label}{summary}</span>}
+                </th>;
+              })}
             </tr></thead>
             <tbody>
               {(['driver', 'leader'] as const).map(personRole => {
@@ -443,8 +539,8 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
                 if (!group.length) return null;
                 const expanded = !collapsed.includes(personRole);
                 return <Fragment key={personRole}>
-                  <tr className={styles.team}><th colSpan={8}><button aria-expanded={expanded} onClick={() => {
-                    setCollapsed(current => expanded ? [...current, personRole] : current.filter(item => item !== personRole));
+                  <tr className={styles.team}><th colSpan={days.length + 1}><button aria-expanded={expanded} onClick={() => {
+                    updateFilters({ ...filters, collapsed: expanded ? [...collapsed, personRole] : collapsed.filter(item => item !== personRole) });
                     clearSelection();
                   }}>{expanded ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
                     {personRole === 'driver' ? t('Drivers', 'คนขับ') : t('Site Leaders', 'หัวหน้างาน')} <small>{group.length}</small>
@@ -456,26 +552,44 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
                     return <tr key={person.id}>
                       <th scope="row" className={styles.employee}>
                         <div className={styles.person}>
-                          <input type="checkbox" checked={selectedRow} aria-label={t('Select week for ', 'เลือกทั้งสัปดาห์ของ ') + person.name} onChange={() => {
+                          {editing && <input type="checkbox" checked={selectedRow} aria-label={t('Select date range for ', 'เลือกทั้งช่วงของ ') + person.name} onChange={() => {
                             const rest = selection.filter(key => !rowKeys.includes(key));
                             setSelection(selectedRow ? rest : [...rest, ...rowKeys]);
-                          }} />
-                          <span aria-hidden="true" className={styles.initial}>{person.name.split(/\s+/).slice(0, 2).map(name => name[0]).join('')}</span>
+                          }} />}
+                          <span aria-hidden="true" className={styles.avatar}>
+                            <UserAvatar key={person.lineProfileImage} size="2xs" loading="lazy" imageUrl={person.lineProfileImage} displayName={person.name} />
+                          </span>
                           <span className={styles.personName}><b>{person.name}</b><small>{person.employeeId ?? (person.role === 'leader' ? t('Leader', 'หัวหน้างาน') : t('Driver', 'คนขับ'))}</small></span>
                         </div>
                       </th>
                       {locations.map((cell, column) => {
                         const key = cellKey(cell);
                         const value = cells.get(key) ?? null;
-                        const selected = selectedKeys.has(key);
-                        const leave = leaveOn(data.leave, cell);
-                        const change = draftMap.get(key);
+                        const selected = editing && selectedKeys.has(key);
+                        const leave = leaveCells.has(key);
+                        const change = editing ? draftMap.get(key) : undefined;
                         const label = leave ? t('Approved leave', 'ลาอนุมัติแล้ว')
                           : isShift(value) ? shiftTime(value) : value ? t('Day off', 'วันหยุด') : t('Unassigned', 'ยังไม่ได้ลงกะ');
-                        return <td key={cell.date} className={selected ? styles.selected : column >= 5 ? styles.weekend : undefined}>
-                          <button type="button" data-cell={key} tabIndex={(focus || firstCell) === key ? 0 : -1} aria-pressed={selected}
-                            aria-label={person.name + ', ' + dateText(cell.date) + ', ' + label} onFocus={() => setFocus(key)}
-                            onKeyDown={event => keyboard(event, cell, visible.indexOf(person), column)}
+                        const fullLabel = label + (isShift(value) ? ' · ' + value.shiftName + (leave ? ' ' + shiftTime(value) : '') : '');
+                        const time = isShift(value) && !leave ? shiftTime(value).split('–') : undefined;
+                        const content = <span className={leave ? styles.leave : isShift(value) ? styles.shift : styles.empty}
+                          style={isShift(value) && !leave ? { borderInlineStartColor: value.color, backgroundColor: 'color-mix(in srgb, ' + value.color + ' 18%, var(--bg-surface))' } : undefined}>
+                          <b>{time && period !== 'week' ? <><span>{time[0]}</span><span>{time[1].endsWith(' +1') ? <>{time[1].slice(0, -3)}<sup>+1</sup></> : time[1]}</span></> : leave ? t('Leave', 'ลา') : value ? label : '–'}</b>
+                          {isShift(value) && <small>{leave ? t('Shift assigned', 'มีกะที่ลงไว้') : value.shiftName}</small>}
+                          {change && <i aria-label={t('Draft change', 'เปลี่ยนในฉบับร่าง')} />}
+                        </span>;
+                        return <td key={cell.date} className={dayClass(cell.date) + (selected ? ' ' + styles.selected : '')} title={fullLabel}>
+                          {editing ? <button type="button" data-cell={key} tabIndex={(focus || firstCell) === key ? 0 : -1} aria-pressed={selected}
+                            aria-label={person.name + ', ' + dateText(cell.date) + ', ' + fullLabel} onFocus={() => setFocus(key)}
+                            onKeyDown={event => {
+                              if (event.key === 'Escape') { clearSelection(); return; }
+                              if (event.key === 'Delete' && clearableCells.length && !busy) {
+                                event.preventDefault();
+                                open({ type: 'clear' });
+                                return;
+                              }
+                              keyboard(event, cell, visible.indexOf(person), column);
+                            }}
                             onPointerDown={event => {
                               if (event.button !== 0 || event.pointerType !== 'mouse' || event.shiftKey) return;
                               dragging.current = false;
@@ -496,14 +610,8 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
                                 : [key]);
                             }}
                             onDoubleClick={() => open({ type: 'cell', cell }, isShift(value) ? value.shiftTemplateId : value ? 'off' : '')}
-                            className={styles.cell}>
-                            <span className={leave ? styles.leave : isShift(value) ? styles.shift : styles.empty}
-                              style={isShift(value) && !leave ? { borderInlineStartColor: value.color, backgroundColor: 'color-mix(in srgb, ' + value.color + ' 18%, var(--bg-surface))' } : undefined}>
-                              <b>{leave || value ? label : '–'}</b>
-                              {isShift(value) && <small>{leave ? t('Scheduled shift needs review', 'มีกะเดิมที่ควรตรวจสอบ') : value.shiftName}</small>}
-                              {change && <i aria-label={t('Draft change', 'เปลี่ยนในฉบับร่าง')} />}
-                            </span>
-                          </button>
+                            className={styles.cell}>{content}</button>
+                            : <div className={styles.cell}>{content}</div>}
                         </td>;
                       })}
                     </tr>;
@@ -515,10 +623,11 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
           {!people.length && <p className={styles.status}>{t('No staff match this view.', 'ไม่มีพนักงานในมุมมองนี้')}</p>}
         </div>
 
-        <div className={styles.selectionBar}>
-          <strong>{selection.length ? selection.length + ' ' + t('cells selected', 'ช่องที่เลือก') : t('Select employees and dates', 'เลือกพนักงานและวันที่')}</strong>
+        {editing && <div className={styles.selectionBar}>
+          <strong aria-live="polite">{selection.length ? selection.length + ' ' + t('cells selected', 'ช่องที่เลือก') : t('Select employees and dates', 'เลือกพนักงานและวันที่')}</strong>
           <div className={styles.group}>
-            <button className={button} disabled={!selection.length} onClick={clearSelection}>{t('Clear', 'ล้างการเลือก')}</button>
+            <button className={button} disabled={!selection.length} onClick={clearSelection}>{t('Deselect', 'ยกเลิกการเลือก')}</button>
+            <button className={button + ' ' + styles.clearButton} disabled={!clearableCells.length || busy} onClick={() => open({ type: 'clear' })}>{t('Clear shifts', 'ล้างกะ')}</button>
             <button className={button} disabled={selectedCells.length !== 1} onClick={() => {
               const cell = selectedCells[0];
               const value = cells.get(cellKey(cell)) ?? null;
@@ -526,11 +635,11 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
             }}>{t('Edit cell', 'แก้ไขช่อง')}</button>
             <button className={primary} disabled={!selection.length || !data.templates.length} onClick={() => open({ type: 'bulk' }, data.templates[0]?.id)}>{t('Apply template', 'ใส่แม่แบบกะ')}</button>
           </div>
-        </div>
+        </div>}
       </section>
 
       <footer className={styles.footer}>
-        <span>{t('Select dates from the header, or drag/Shift + click cells. Ctrl/Cmd + C or V copies and pastes.', 'กดหัววันที่เพื่อเลือกทุกคน หรือลาก/กด Shift + คลิกช่อง ใช้ Ctrl/Cmd + C หรือ V เพื่อคัดลอกและวาง')}</span>
+        {editing && <span>{t('Select dates from the header, or drag/Shift + click cells. Ctrl/Cmd + C or V copies and pastes.', 'กดหัววันที่เพื่อเลือกทุกคน หรือลาก/กด Shift + คลิกช่อง ใช้ Ctrl/Cmd + C หรือ V เพื่อคัดลอกและวาง')}</span>}
         <span>{t('Asia/Bangkok · 24-hour time', 'เวลาไทย · รูปแบบ 24 ชั่วโมง')}</span>
       </footer>
       <p role="status" className={styles.notice}>{storageError ? t('Browser storage is unavailable. Keep this tab open until you publish.', 'บันทึกฉบับร่างในเบราว์เซอร์ไม่ได้ โปรดเปิดแท็บนี้ไว้จนกว่าจะประกาศ') : notice}</p>
@@ -575,13 +684,26 @@ function PlannerBoard({ initial, role, week, locale, t, changeWeek, changeBranch
         {editConflict && <p role="alert" className={styles.error}>{message(editConflict, t)}</p>}
       </PlannerDrawer>}
 
+      {mode?.type === 'clear' && <PlannerDrawer title={t('Clear selected shifts', 'ล้างกะที่เลือก')} close={() => setMode(undefined)} t={t} footer={<>
+        <button className={button} onClick={() => setMode(undefined)}>{t('Cancel', 'ยกเลิก')}</button>
+        <button className={primary} disabled={!clearableCells.length} onClick={() => applyEdits(clearableCells.map(cell => ({ cell, value: null })))}>
+          {t('Clear in draft', 'ล้างในฉบับร่าง')} · {clearableCells.length}
+        </button>
+      </>}>
+        <p>{t('Remove shifts and days off from ', 'ล้างกะและวันหยุดจาก ')}<strong>{clearableCells.length}</strong>{t(' selected cells. Approved leave stays on the schedule.', ' ช่องที่เลือก วันลาที่อนุมัติยังแสดงในตาราง')}</p>
+        {conflictList(clearableCells.map(cell => {
+          const value = cells.get(cellKey(cell)) ?? null;
+          return { cell, reason: isShift(value) ? shiftTime(value) : t('Day off', 'วันหยุด') };
+        }))}
+      </PlannerDrawer>}
+
       {mode?.type === 'publish' && <PlannerDrawer title={t('Review & publish', 'ตรวจและประกาศ')} close={() => { if (!busy) setMode(undefined); }} t={t} footer={<>
         <button className={button} disabled={busy} onClick={() => setMode(undefined)}>{t('Back to draft', 'กลับไปฉบับร่าง')}</button>
         <button className={primary} disabled={busy || !draft.length || !!conflicts.length} onClick={() => void publish()}>
           {busy ? t('Saving…', 'กำลังบันทึก…') : t('Publish', 'ประกาศ')} · {draft.length}
         </button>
       </>}>
-        <p>{t('Publish the draft for ', 'ประกาศฉบับร่างของ ')}<strong>{data.branch}</strong> · {dateText(week)} – {dateText(days[6])}</p>
+        <p>{t('Publish the draft for ', 'ประกาศฉบับร่างของ ')}<strong>{data.branch}</strong> · {dateText(week)} – {dateText(end)}</p>
         <div className={styles.metrics}><div><strong>{draft.length}</strong>{t('Changed cells', 'ช่องที่เปลี่ยน')}</div>
           <div><strong>{new Set(draft.map(change => change.userId)).size}</strong>{t('Employees', 'พนักงาน')}</div></div>
         {failure && <p role="alert" className={styles.error}>{failure}</p>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellKey, mondayOf, previewAssignments, scheduleConflict, shiftTime, type ShiftCell } from './shift-planner';
+import { adjacentPlannerPeriod, cellKey, mondayOf, plannerRange, previewAssignments, scheduleConflict, shiftTime, type ShiftCell } from './shift-planner';
 
 const userId = 'driver-1';
 const night = {
@@ -10,6 +10,13 @@ const day = { ...night, shiftTemplateId: 'day', shiftName: 'Day', startHour: 8, 
 describe('Shift Planner', () => {
   it('anchors a week to Monday across month boundaries', () => {
     expect(mondayOf('2027-01-01')).toBe('2026-12-28');
+  });
+
+  it('supports two-week ranges and full calendar months', () => {
+    expect(plannerRange('2027-01-01', 'twoWeeks')).toEqual({ start: '2026-12-28', end: '2027-01-10', days: 14 });
+    expect(plannerRange('2028-02-16', 'month')).toEqual({ start: '2028-02-01', end: '2028-02-29', days: 29 });
+    expect(adjacentPlannerPeriod('2026-12-01', 'month', 1)).toBe('2027-01-01');
+    expect(adjacentPlannerPeriod('2026-12-28', 'twoWeeks', -1)).toBe('2026-12-14');
   });
 
   it('skips approved leave and existing assignments when applying a range', () => {

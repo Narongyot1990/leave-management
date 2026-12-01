@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { plannerPeriods } from '../shift-planner';
 import { WorkScheduleEntrySchema } from './ops.schema';
 
 export const plannerDate = z.iso.date();
@@ -15,9 +16,11 @@ const newCell = z.union([
   z.null(),
 ]);
 
-export const plannerQuery = z.object({ week: plannerDate, branch: branch.optional() });
+const period = z.enum(plannerPeriods).default('week');
+export const plannerQuery = z.object({ week: plannerDate, branch: branch.optional(), period });
 export const plannerPublish = z.object({
   week: plannerDate,
+  period,
   branch,
   changes: z.array(z.object({ userId: objectId, date: plannerDate, before: savedCell, after: newCell })).min(1).max(3500),
 });
