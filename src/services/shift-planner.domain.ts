@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { badRequest, conflict, forbidden, notFound } from '@/lib/api-errors';
 import type { TokenPayload } from '@/lib/jwt-auth';
 import {
-  cellKey, equalCell, isShift, leaveOn, mondayOf, moveDate, plannerRange, scheduleConflict, toShift,
-  type PlannerLeave, type PlannerPeriod, type PlannerPerson, type PlannerShift, type PlannerTemplate, type PlannerWeek, type ShiftCell,
+  cellKey, equalCell, isShift, leaveOn, moveDate, plannerRange, scheduleConflict, toShift,
+  type PersonalScheduleData, type PlannerLeave, type PlannerPeriod, type PlannerPerson, type PlannerShift, type PlannerTemplate, type PlannerWeek, type ShiftCell,
 } from '@/lib/shift-planner';
 import { standardShiftTemplates } from '@/lib/shift-planner-presets';
 import type { plannerPublish, plannerTemplate } from '@/lib/validations/shift-planner.schema';
@@ -13,6 +13,8 @@ import { LeaveRequest } from '@/models/LeaveRequest';
 import { User } from '@/models/User';
 import { ShiftTemplate, type IShiftTemplate } from '@/models/ShiftTemplate';
 import { WorkSchedule, type IWorkSchedule, type IWorkScheduleEntry } from '@/models/WorkSchedule';
+
+import { WorkScheduleChange } from '@/models/WorkScheduleChange';
 
 type Actor = Pick<TokenPayload, 'userId' | 'role'>;
 const allRoles = ['driver', 'leader'] as const;
@@ -166,14 +168,38 @@ export class ShiftPlannerService {
     };
   }
 
-  static async personal(actor: Actor, date: string) {
-    const start = mondayOf(date);
-    const end = moveDate(start, 6);
-    const [schedules, leave] = await Promise.all([
+  static async personal(actor: Actor, date: string, period: PlannerPeriod = 'week'): Promise<PersonalScheduleData> {
+    const { start, end } = plannerRange(date, period);
+    const [schedules, leave, changes] = await Promise.all([
       scheduleWindow([actor.userId], start, end),
       mongoose.isValidObjectId(actor.userId) ? approvedLeave([actor.userId], start, end) : [],
+      WorkScheduleChange.find({ userId: actor.userId, date: { $gte: start, $lte: end } })
+        .sort({ publishedAt: -1, _id: -1 }).lean(),
     ]);
-    return { shifts: readShifts(schedules, start, end), leave, actorId: actor.userId };
+    return {
+      shifts: readShifts(schedules, start, end),
+      leave,
+      actorId: actor.userId,
+      history: changes.map(({ _id, date, before, after, publishedAt, seenAt }) => ({
+        id: String(_id), date, before, after, publishedAt: publishedAt.toISOString(), seen: Boolean(seenAt),
+      })),
+    };
+  }
+
+  static async markPersonalHistorySeen(actor: Actor, throughId: string) {
+    const through = await WorkScheduleChange.findOne({ _id: throughId, userId: actor.userId })
+      .select('date publishedAt').lean();
+    if (!through) throw notFound('Shift history not found.');
+
+    await WorkScheduleChange.updateMany({
+      userId: actor.userId,
+      date: through.date,
+      seenAt: null,
+      $or: [
+        { publishedAt: { $lt: through.publishedAt } },
+        { publishedAt: through.publishedAt, _id: { $lte: through._id } },
+      ],
+    }, { $set: { seenAt: new Date() } });
   }
 
   static async saveTemplate(actor: Actor, input: z.infer<typeof plannerTemplate>) {
@@ -276,8 +302,20 @@ export class ShiftPlannerService {
         }
         return { updateOne: { filter: { userId }, update: { $set: { entries, daysOff, updatedBy: actor.userId } }, upsert: true } };
       });
-      if (operations.length) await WorkSchedule.bulkWrite(operations, { session, ordered: true });
-      return { published: [...changesByPerson.values()].reduce((count, changes) => count + changes.length, 0) };
+      const publishedAt = new Date();
+      const history = [...changesByPerson.values()].flat().map(change => ({
+        userId: change.userId,
+        date: change.date,
+        before: current.get(cellKey(change)) ?? null,
+        after: change.after,
+        publishedAt,
+        publishedBy: actor.userId,
+      }));
+      if (operations.length) {
+        await WorkSchedule.bulkWrite(operations, { session, ordered: true });
+        await WorkScheduleChange.insertMany(history, { session, ordered: true });
+      }
+      return { published: history.length };
     });
   }
 }
