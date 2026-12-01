@@ -7,6 +7,13 @@ export type PlannerRole = 'driver' | 'leader';
 export type ShiftCell = Omit<IWorkScheduleEntry, 'date'> | { dayOff: true } | null;
 export type CellLocation = { userId: string; date: string };
 export type ShiftChange = CellLocation & { before: ShiftCell; after: ShiftCell };
+export type PublishedShiftChange = Omit<ShiftChange, 'userId'> & { id: string; publishedAt: string; seen: boolean };
+export type PersonalScheduleData = {
+  actorId: string;
+  shifts: PlannerShift[];
+  leave: PlannerLeave[];
+  history: PublishedShiftChange[];
+};
 export type PlannerPerson = { id: string; name: string; branch: string; employeeId?: string; lineProfileImage?: string; role: PlannerRole };
 export type PlannerLeave = { userId: string; start: string; end: string };
 export type PlannerShift = CellLocation & { value: Exclude<ShiftCell, null> };
