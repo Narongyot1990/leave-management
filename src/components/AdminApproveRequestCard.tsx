@@ -1,8 +1,10 @@
 'use client';
 
-import { CheckCircle2, XCircle, CalendarDays, Phone } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, XCircle, CalendarDays, Phone, ImageIcon } from 'lucide-react';
 import AdminCardShell from '@/components/AdminCardShell';
 import UserAvatar from '@/components/UserAvatar';
+import ImageViewerModal from '@/components/ImageViewerModal';
 import { getLeaveTypeMeta } from '@/lib/leave-types';
 import { formatDate, getLeaveDays } from '@/lib/date-utils';
 
@@ -22,6 +24,7 @@ export interface AdminApproveRequest {
   startDate: string;
   endDate: string;
   reason: string;
+  photoUrl?: string;
   status: string;
   createdAt: string;
 }
@@ -45,6 +48,7 @@ export default function AdminApproveRequestCard({
 }: AdminApproveRequestCardProps) {
   const meta = getLeaveTypeMeta(request.leaveType, 'en');
   const Icon = meta.icon;
+  const [showPhoto, setShowPhoto] = useState(false);
 
   return (
     <AdminCardShell
@@ -93,9 +97,21 @@ export default function AdminApproveRequestCard({
           <Icon className="w-4 h-4" style={{ color: meta.color }} strokeWidth={1.8} />
           <span className="text-fluid-sm font-medium" style={{ color: meta.color }}>{meta.label}</span>
         </div>
-        <div className="flex items-center gap-2 text-fluid-xs" style={{ color: 'var(--text-secondary)' }}>
-          <CalendarDays className="w-3.5 h-3.5" strokeWidth={1.5} />
-          <span>{formatDate(request.startDate, 'en')} - {formatDate(request.endDate, 'en')} ({getLeaveDays(request.startDate, request.endDate)} days)</span>
+        <div className="flex items-center justify-between gap-2 text-fluid-xs" style={{ color: 'var(--text-secondary)' }}>
+          <div className="flex items-center gap-2">
+            <CalendarDays className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>{formatDate(request.startDate, 'en')} - {formatDate(request.endDate, 'en')} ({getLeaveDays(request.startDate, request.endDate)} days)</span>
+          </div>
+          {request.photoUrl && (
+            <button
+              type="button"
+              onClick={() => setShowPhoto(true)}
+              className="btn btn-ghost px-2.5 py-1 min-h-0 text-fluid-xs shrink-0"
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              View photo
+            </button>
+          )}
         </div>
         <p className="text-fluid-xs mt-2" style={{ color: 'var(--text-secondary)' }}>{request.reason}</p>
       </div>
@@ -125,6 +141,8 @@ export default function AdminApproveRequestCard({
           Reject
         </button>
       </div>
+
+      <ImageViewerModal language="en" imageUrl={showPhoto ? request.photoUrl ?? null : null} onClose={() => setShowPhoto(false)} />
     </AdminCardShell>
   );
 }

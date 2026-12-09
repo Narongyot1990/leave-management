@@ -261,17 +261,28 @@ function LeaveHistoryContent() {
                             {formatDateThai(String(request.createdAt))}
                           </p>
 
-                          {(request.status === 'pending' || request.status === 'approved') && (
-                            <button
-                              onClick={() => handleCancel(request._id)}
-                              disabled={cancellingId === request._id}
-                              className="btn btn-ghost px-3 py-1.5 min-h-0 text-fluid-xs"
-                              style={{ color: 'var(--danger)' }}
-                            >
-                              <X className="w-3.5 h-3.5" />
-                              {cancellingId === request._id ? 'กำลังยกเลิก...' : 'ยกเลิก'}
-                            </button>
-                          )}
+                          <div className="flex items-center gap-1.5">
+                            {request.photoUrl && (
+                              <button
+                                onClick={() => setViewingPhotoUrl(request.photoUrl ?? null)}
+                                className="btn btn-ghost px-3 py-1.5 min-h-0 text-fluid-xs"
+                              >
+                                <ImageIcon className="w-3.5 h-3.5" />
+                                ดูภาพ
+                              </button>
+                            )}
+                            {(request.status === 'pending' || request.status === 'approved') && (
+                              <button
+                                onClick={() => handleCancel(request._id)}
+                                disabled={cancellingId === request._id}
+                                className="btn btn-ghost px-3 py-1.5 min-h-0 text-fluid-xs"
+                                style={{ color: 'var(--danger)' }}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                {cancellingId === request._id ? 'กำลังยกเลิก...' : 'ยกเลิก'}
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </motion.div>
                     );

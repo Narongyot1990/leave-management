@@ -10,6 +10,9 @@ import {
   type LeaveQuotaUser,
   type SessionUser,
 } from "@/app/leave/_lib/leaveApiClient";
+import { resizeImage } from "@/lib/image-resize";
+
+const PHOTO_REQUIRED_LEAVE_TYPES = new Set(["sick"]);
 
 type DateRange = {
   from: Date;
@@ -37,6 +40,10 @@ export function useLeaveFormController(targetUserId: string | null) {
   const [success, setSuccess] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [isPending, setIsPending] = useState(false);
+  const [photoFile, setPhotoFile] = useState<Blob | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+
+  const photoRequired = PHOTO_REQUIRED_LEAVE_TYPES.has(leaveType);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,6 +121,28 @@ export function useLeaveFormController(targetUserId: string | null) {
     setEndDate(end);
   }, []);
 
+  const handlePhotoSelect = useCallback(async (file: File) => {
+    setError("");
+    try {
+      const resized = await resizeImage(file);
+      setPhotoFile(resized);
+      setPhotoPreview((previous) => {
+        if (previous) URL.revokeObjectURL(previous);
+        return URL.createObjectURL(resized);
+      });
+    } catch {
+      setError("ไม่สามารถประมวลผลรูปภาพได้");
+    }
+  }, []);
+
+  const removePhoto = useCallback(() => {
+    setPhotoPreview((previous) => {
+      if (previous) URL.revokeObjectURL(previous);
+      return null;
+    });
+    setPhotoFile(null);
+  }, []);
+
   const submit = useCallback(
     async (event: React.FormEvent) => {
       event.preventDefault();
@@ -134,6 +163,11 @@ export function useLeaveFormController(targetUserId: string | null) {
         return;
       }
 
+      if (photoRequired && !photoFile) {
+        setError("กรุณาแนบรูปใบรับรองแพทย์");
+        return;
+      }
+
       setLoading(true);
       try {
         await createLeaveRequest({
@@ -142,6 +176,7 @@ export function useLeaveFormController(targetUserId: string | null) {
           startDate,
           endDate,
           reason: reason.trim(),
+          ...(photoFile ? { photo: photoFile } : {}),
         });
         setSuccess(true);
         window.setTimeout(() => {
@@ -157,7 +192,7 @@ export function useLeaveFormController(targetUserId: string | null) {
         setLoading(false);
       }
     },
-    [requestUser, leaveType, startDate, endDate, reason, router],
+    [requestUser, leaveType, startDate, endDate, reason, photoFile, photoRequired, router],
   );
 
   return {
@@ -173,10 +208,14 @@ export function useLeaveFormController(targetUserId: string | null) {
     success,
     showDatePicker,
     isPending,
+    photoPreview,
+    photoRequired,
     setLeaveType,
     setReason,
     setShowDatePicker,
     handleDateSelect,
+    handlePhotoSelect,
+    removePhoto,
     submit,
   };
 }

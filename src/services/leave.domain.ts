@@ -1,4 +1,5 @@
 import mongoose, { type QueryFilter } from "mongoose";
+import { put } from "@vercel/blob";
 import { conflict, forbidden, notFound, badRequest } from "@/lib/api-errors";
 import type { TokenPayload } from "@/lib/jwt-auth";
 import type {
@@ -25,6 +26,7 @@ type LeaveRecord = {
   startDate: Date;
   endDate: Date;
   reason: string;
+  photoUrl?: string;
   status: LeaveStatus;
   approvedBy?: string | mongoose.Types.ObjectId;
   approvedAt?: Date;
@@ -118,6 +120,7 @@ class LeaveRepository {
     startDate: Date;
     endDate: Date;
     reason: string;
+    photoUrl?: string;
   }) {
     const request = await LeaveRequest.create({
       ...input,
@@ -191,7 +194,7 @@ export class LeaveService {
     };
   }
 
-  static async create(actor: LeaveActor, input: CreateLeaveInput) {
+  static async create(actor: LeaveActor, input: CreateLeaveInput, photo?: File) {
     const resolvedActor = await resolveActorAccess(actor);
     await assertCanSubmitLeave(resolvedActor, input.userId);
 
@@ -208,6 +211,12 @@ export class LeaveService {
       });
     }
 
+    if (input.leaveType === "sick" && !photo) {
+      throw badRequest("Please attach a photo (medical certificate) for sick leave", {
+        code: "PHOTO_REQUIRED",
+      });
+    }
+
     const start = parseLocalDate(input.startDate);
     const end = parseLocalDate(input.endDate);
     const leaveDays = getInclusiveLeaveDays(start, end);
@@ -219,12 +228,24 @@ export class LeaveService {
 
     assertSufficientQuota(user, input.leaveType, leaveDays);
 
+    let photoUrl: string | undefined;
+    if (photo) {
+      const filename = `leave/${input.userId}/${Date.now()}-${photo.name}`;
+      const blob = await put(filename, photo, {
+        access: "private",
+        addRandomSuffix: true,
+        token: process.env.itl_READ_WRITE_TOKEN,
+      });
+      photoUrl = blob.url;
+    }
+
     const request = await leaveRepository.create({
       userId: input.userId,
       leaveType: input.leaveType,
       startDate: start,
       endDate: end,
       reason: input.reason,
+      photoUrl,
     });
 
     await triggerPusher(CHANNELS.LEAVE_REQUESTS, EVENTS.NEW_LEAVE, {
@@ -664,6 +685,7 @@ function mapLeaveRequest(record: Partial<ILeaveRequest> & { _id?: mongoose.Types
     startDate: new Date(record.startDate as Date),
     endDate: new Date(record.endDate as Date),
     reason: String(record.reason),
+    photoUrl: record.photoUrl,
     status: record.status as LeaveStatus,
     approvedBy: record.approvedBy,
     approvedAt: record.approvedAt ? new Date(record.approvedAt) : undefined,
@@ -682,6 +704,7 @@ function mapPopulatedLeaveRequest(record: unknown): PopulatedLeaveRecord {
     startDate: new Date(source.startDate as Date),
     endDate: new Date(source.endDate as Date),
     reason: String(source.reason),
+    photoUrl: typeof source.photoUrl === "string" ? source.photoUrl : undefined,
     status: source.status as LeaveStatus,
     approvedBy: mapOptionalReference(source.approvedBy),
     approvedAt: source.approvedAt ? new Date(source.approvedAt as Date) : undefined,

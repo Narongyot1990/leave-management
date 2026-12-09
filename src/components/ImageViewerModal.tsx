@@ -20,9 +20,9 @@ export default function ImageViewerModal({ imageUrl, onClose, language = 'th' }:
       {imageUrl && (
         <AdminModalShell
           onClose={onClose}
-          contentClassName="w-full sm:max-w-md rounded-[var(--radius-xl)] overflow-hidden"
+          contentClassName="w-full sm:max-w-2xl rounded-[var(--radius-xl)] overflow-hidden"
         >
-          <img src={getProxiedImageUrl(imageUrl)} alt={language === 'en' ? 'Work sheet photo' : 'รูปใบงาน'} className="w-full h-auto max-h-[80vh] object-contain" style={{ background: 'var(--bg-inset)' }} />
+          <img src={getProxiedImageUrl(imageUrl)} alt={language === 'en' ? 'Photo' : 'รูปภาพ'} className="w-full h-auto max-h-[85vh] object-contain" style={{ background: 'var(--bg-inset)' }} />
         </AdminModalShell>
       )}
     </AnimatePresence>

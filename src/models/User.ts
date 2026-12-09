@@ -15,6 +15,7 @@ export interface IUser extends Document {
   surname?: string;
   phone?: string;
   employeeId?: string;
+  startDate?: string;
   branch?: string;
   role: 'driver' | 'leader' | 'admin';
   status: DriverStatus;
@@ -24,6 +25,24 @@ export interface IUser extends Document {
   unpaidDays: number;
   lastSeen?: Date;
   isOnline?: boolean;
+  idCardImageUrl?: string;
+  idCardNumber?: string;
+  idCardTitleTh?: string;
+  idCardFirstNameTh?: string;
+  idCardLastNameTh?: string;
+  idCardFirstNameEn?: string;
+  idCardLastNameEn?: string;
+  idCardDob?: string;
+  idCardAddress?: string;
+  idCardIssueDate?: string;
+  idCardExpiryDate?: string;
+  driverLicenseImageUrl?: string;
+  licenseNumber?: string;
+  licenseType?: string;
+  licenseIssueDate?: string;
+  licenseExpiryDate?: string;
+  selfieImageUrl?: string;
+  documentsUpdatedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -41,6 +60,7 @@ const UserSchema = new Schema<IUser>(
     surname: { type: String },
     phone: { type: String },
     employeeId: { type: String },
+    startDate: { type: String },
     branch: { type: String, default: undefined },
     role: { type: String, enum: ['driver', 'leader', 'admin'], default: 'driver' },
     status: { type: String, enum: ['pending', 'active'], default: 'pending' },
@@ -50,6 +70,24 @@ const UserSchema = new Schema<IUser>(
     unpaidDays: { type: Number, default: 3 },
     lastSeen: { type: Date },
     isOnline: { type: Boolean, default: false },
+    idCardImageUrl: { type: String },
+    idCardNumber: { type: String },
+    idCardTitleTh: { type: String },
+    idCardFirstNameTh: { type: String },
+    idCardLastNameTh: { type: String },
+    idCardFirstNameEn: { type: String },
+    idCardLastNameEn: { type: String },
+    idCardDob: { type: String },
+    idCardAddress: { type: String },
+    idCardIssueDate: { type: String },
+    idCardExpiryDate: { type: String },
+    driverLicenseImageUrl: { type: String },
+    licenseNumber: { type: String },
+    licenseType: { type: String },
+    licenseIssueDate: { type: String },
+    licenseExpiryDate: { type: String },
+    selfieImageUrl: { type: String },
+    documentsUpdatedAt: { type: Date },
   },
   { timestamps: true }
 );

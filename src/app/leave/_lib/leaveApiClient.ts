@@ -46,6 +46,7 @@ const leaveRequestSchema = z.object({
   startDate: z.union([z.string(), z.date()]),
   endDate: z.union([z.string(), z.date()]),
   reason: z.string(),
+  photoUrl: z.string().optional(),
   status: z.string(),
   rejectedReason: z.string().optional(),
   approvedAt: z.union([z.string(), z.date()]).optional(),
@@ -106,6 +107,7 @@ export type CreateLeavePayload = {
   startDate: string;
   endDate: string;
   reason: string;
+  photo?: Blob;
 };
 
 export type LeaveHistoryItem = z.infer<typeof leaveRequestSchema>;
@@ -170,10 +172,26 @@ export async function getUserQuotaById(userId: string): Promise<LeaveQuotaUser |
 }
 
 export async function createLeaveRequest(payload: CreateLeavePayload): Promise<void> {
-  const json = await fetchJson("/api/leave", {
+  const formData = new FormData();
+  formData.append("userId", payload.userId);
+  formData.append("leaveType", payload.leaveType);
+  formData.append("startDate", payload.startDate);
+  formData.append("endDate", payload.endDate);
+  formData.append("reason", payload.reason);
+  if (payload.photo) {
+    formData.append("photo", payload.photo, "leave-photo.jpg");
+  }
+
+  const response = await fetch("/api/leave", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: formData,
   });
+
+  const json = await response.json();
+  if (!response.ok) {
+    const parsed = apiErrorSchema.safeParse(json);
+    throw new LeaveApiClientError(parsed.success ? parsed.data.error ?? "Request failed" : "Request failed");
+  }
 
   const parsed = createLeaveSuccessSchema.safeParse(json);
   if (!parsed.success) {

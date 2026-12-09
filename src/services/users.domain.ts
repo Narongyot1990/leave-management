@@ -1,4 +1,5 @@
 import { type QueryFilter, type UpdateQuery } from "mongoose";
+import { put } from "@vercel/blob";
 import { badRequest, forbidden, notFound } from "@/lib/api-errors";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
 import type { TokenPayload } from "@/lib/jwt-auth";
@@ -7,10 +8,15 @@ import { SubstituteRecord } from "@/models/SubstituteRecord";
 import { User, type IUser } from "@/models/User";
 import type {
   DeleteUserInput,
+  UpdateUserDocumentsInput,
   UpdateUserInput,
   UserByIdInput,
   UserListQueryInput,
 } from "@/lib/validations/user.schema";
+
+type DriverDocumentFiles = {
+  driverLicenseImage?: File;
+};
 
 type UserActor = Pick<TokenPayload, "userId" | "role" | "branch">;
 
@@ -27,7 +33,7 @@ export class UsersService {
 
   static async getById(_actor: UserActor, input: UserByIdInput) {
     const user = await User.findById(input.id).select(
-      "lineDisplayName lineProfileImage name surname phone employeeId branch status performanceTier performancePoints performanceLevel vacationDays sickDays personalDays unpaidDays lastSeen isOnline",
+      "lineDisplayName lineProfileImage name surname phone employeeId startDate branch status performanceTier performancePoints performanceLevel vacationDays sickDays personalDays unpaidDays lastSeen isOnline" + DRIVER_DOCUMENT_FIELDS,
     ).lean();
 
     if (!user) {
@@ -54,7 +60,8 @@ export class UsersService {
         input.personalDays !== undefined ||
         input.unpaidDays !== undefined ||
         input.performanceTier !== undefined ||
-        input.employeeId !== undefined
+        input.employeeId !== undefined ||
+        input.startDate !== undefined
       ) {
         throw forbidden("Not allowed to update these fields");
       }
@@ -67,6 +74,7 @@ export class UsersService {
 
     if (actor.role === "leader" || actor.role === "admin") {
       if (input.employeeId !== undefined) updateData.employeeId = input.employeeId;
+      if (input.startDate !== undefined) updateData.startDate = input.startDate;
       if (input.status !== undefined) updateData.status = input.status;
       if (input.vacationDays !== undefined) updateData.vacationDays = input.vacationDays;
       if (input.sickDays !== undefined) updateData.sickDays = input.sickDays;
@@ -125,6 +133,7 @@ export class UsersService {
       surname: user.surname,
       phone: user.phone,
       employeeId: user.employeeId,
+      startDate: user.startDate,
       status: user.status,
       vacationDays: user.vacationDays,
       sickDays: user.sickDays,
@@ -134,6 +143,61 @@ export class UsersService {
       performancePoints: user.performancePoints,
       performanceLevel: user.performanceLevel,
       branch: user.branch,
+    };
+  }
+
+  static async updateDocuments(actor: UserActor, input: UpdateUserDocumentsInput, files: DriverDocumentFiles) {
+    if (actor.role === "driver" && input.userId !== actor.userId) {
+      throw forbidden("Drivers can only update their own documents");
+    }
+
+    const updateData: UpdateQuery<IUser> = { documentsUpdatedAt: new Date() };
+
+    if (input.idCardNumber !== undefined) updateData.idCardNumber = input.idCardNumber;
+    if (input.idCardTitleTh !== undefined) updateData.idCardTitleTh = input.idCardTitleTh;
+    if (input.idCardFirstNameTh !== undefined) updateData.idCardFirstNameTh = input.idCardFirstNameTh;
+    if (input.idCardLastNameTh !== undefined) updateData.idCardLastNameTh = input.idCardLastNameTh;
+    if (input.idCardFirstNameEn !== undefined) updateData.idCardFirstNameEn = input.idCardFirstNameEn;
+    if (input.idCardLastNameEn !== undefined) updateData.idCardLastNameEn = input.idCardLastNameEn;
+    if (input.idCardDob !== undefined) updateData.idCardDob = input.idCardDob;
+    if (input.idCardAddress !== undefined) updateData.idCardAddress = input.idCardAddress;
+    if (input.idCardIssueDate !== undefined) updateData.idCardIssueDate = input.idCardIssueDate;
+    if (input.idCardExpiryDate !== undefined) updateData.idCardExpiryDate = input.idCardExpiryDate;
+    if (input.licenseNumber !== undefined) updateData.licenseNumber = input.licenseNumber;
+    if (input.licenseType !== undefined) updateData.licenseType = input.licenseType;
+    if (input.licenseIssueDate !== undefined) updateData.licenseIssueDate = input.licenseIssueDate;
+    if (input.licenseExpiryDate !== undefined) updateData.licenseExpiryDate = input.licenseExpiryDate;
+
+    if (files.driverLicenseImage) {
+      updateData.driverLicenseImageUrl = await uploadDriverDocument(input.userId, "license", files.driverLicenseImage);
+    }
+
+    const user = await User.findByIdAndUpdate(input.userId, updateData, { new: true }).lean();
+    if (!user) {
+      throw notFound("User not found");
+    }
+
+    await triggerPusher(CHANNELS.USERS, EVENTS.DRIVER_UPDATED, { userId: input.userId });
+
+    return {
+      id: user._id,
+      idCardImageUrl: user.idCardImageUrl,
+      idCardNumber: user.idCardNumber,
+      idCardTitleTh: user.idCardTitleTh,
+      idCardFirstNameTh: user.idCardFirstNameTh,
+      idCardLastNameTh: user.idCardLastNameTh,
+      idCardFirstNameEn: user.idCardFirstNameEn,
+      idCardLastNameEn: user.idCardLastNameEn,
+      idCardDob: user.idCardDob,
+      idCardAddress: user.idCardAddress,
+      idCardIssueDate: user.idCardIssueDate,
+      idCardExpiryDate: user.idCardExpiryDate,
+      driverLicenseImageUrl: user.driverLicenseImageUrl,
+      licenseNumber: user.licenseNumber,
+      licenseType: user.licenseType,
+      licenseIssueDate: user.licenseIssueDate,
+      licenseExpiryDate: user.licenseExpiryDate,
+      selfieImageUrl: user.selfieImageUrl,
     };
   }
 
@@ -193,7 +257,20 @@ function buildUserListFilter(actor: UserActor, query: UserListQueryInput): Query
 }
 
 function baseUserSelect() {
-  return "lineUserId linePublicId lineDisplayName lineProfileImage name surname phone employeeId branch status role vacationDays sickDays personalDays unpaidDays performanceTier performancePoints performanceLevel lastSeen isOnline createdAt";
+  return "lineUserId linePublicId lineDisplayName lineProfileImage name surname phone employeeId startDate branch status role vacationDays sickDays personalDays unpaidDays performanceTier performancePoints performanceLevel lastSeen isOnline createdAt" + DRIVER_DOCUMENT_FIELDS;
+}
+
+const DRIVER_DOCUMENT_FIELDS =
+  " idCardImageUrl idCardNumber idCardTitleTh idCardFirstNameTh idCardLastNameTh idCardFirstNameEn idCardLastNameEn idCardDob idCardAddress idCardIssueDate idCardExpiryDate driverLicenseImageUrl licenseNumber licenseType licenseIssueDate licenseExpiryDate selfieImageUrl documentsUpdatedAt";
+
+async function uploadDriverDocument(userId: string, kind: "license", file: File) {
+  const filename = `drivers/${userId}/${kind}-${Date.now()}-${file.name}`;
+  const blob = await put(filename, file, {
+    access: "private",
+    addRandomSuffix: true,
+    token: process.env.itl_READ_WRITE_TOKEN,
+  });
+  return blob.url;
 }
 
 function escapeRegExp(value: string) {

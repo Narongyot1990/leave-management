@@ -33,8 +33,16 @@ export const POST = apiHandler(async ({ req, payload }) => {
     throw badRequest("Missing auth payload");
   }
 
-  const body = await req.json();
-  const input = CreateLeaveSchema.parse(body);
-  const result = await LeaveService.create(payload, input);
+  const formData = await req.formData();
+  const photo = formData.get("photo");
+
+  const input = CreateLeaveSchema.parse({
+    userId: formData.get("userId"),
+    leaveType: formData.get("leaveType"),
+    startDate: formData.get("startDate"),
+    endDate: formData.get("endDate"),
+    reason: formData.get("reason"),
+  });
+  const result = await LeaveService.create(payload, input, photo instanceof File ? photo : undefined);
   return NextResponse.json({ success: true, ...result });
 });

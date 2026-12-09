@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, Suspense } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Trash2, X, CheckCircle2, AlertCircle, PhoneCall, MessageCircle, Shield, ChevronRight, MapPin, User, CalendarDays } from 'lucide-react';
+import { Users, Trash2, X, CheckCircle2, AlertCircle, PhoneCall, MessageCircle, Shield, ChevronRight, MapPin, User, CalendarDays, Search } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
@@ -14,6 +14,7 @@ import AdminModalShell from '@/components/AdminModalShell';
 import { AdminEmptyState, AdminLoadingState } from '@/components/AdminPageStates';
 import ProfileModal, { type ProfileUser } from '@/components/ProfileModal';
 import UserAvatar from '@/components/UserAvatar';
+import ImageViewerModal, { getProxiedImageUrl } from '@/components/ImageViewerModal';
 import { PERFORMANCE_TIERS, PERFORMANCE_TIER_CONFIG } from '@/lib/profile-tier';
 import { formatRelativeTime, isUserOnline } from '@/lib/date-utils';
 import { usePusher } from '@/hooks/usePusher';
@@ -37,6 +38,7 @@ interface Personnel {
   surname?: string;
   phone?: string;
   employeeId?: string;
+  startDate?: string;
   branch?: string;
   role: 'driver' | 'leader' | 'admin';
   status: 'pending' | 'active';
@@ -47,6 +49,23 @@ interface Personnel {
   lastSeen?: string;
   isOnline?: boolean;
   createdAt?: string;
+  idCardImageUrl?: string;
+  idCardNumber?: string;
+  idCardTitleTh?: string;
+  idCardFirstNameTh?: string;
+  idCardLastNameTh?: string;
+  idCardFirstNameEn?: string;
+  idCardLastNameEn?: string;
+  idCardDob?: string;
+  idCardAddress?: string;
+  idCardIssueDate?: string;
+  idCardExpiryDate?: string;
+  driverLicenseImageUrl?: string;
+  licenseNumber?: string;
+  licenseType?: string;
+  licenseIssueDate?: string;
+  licenseExpiryDate?: string;
+  selfieImageUrl?: string;
 }
 function DriverManagementContent() {
   const { branches, loading: branchesLoading } = useBranches();
@@ -68,6 +87,7 @@ function DriverManagementContent() {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
   const [selectedPersonnel, setSelectedPersonnel] = useState<Personnel | null>(null);
+  const [viewDocImage, setViewDocImage] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -119,7 +139,7 @@ function DriverManagementContent() {
   }, [patchSelectedPersonnel]);
 
   const setSelectedTextField = useCallback(
-    (field: 'name' | 'surname' | 'employeeId' | 'phone', value: string) => {
+    (field: 'name' | 'surname' | 'employeeId' | 'phone' | 'startDate', value: string) => {
       patchSelectedPersonnel({ [field]: value });
     },
     [patchSelectedPersonnel],
@@ -236,6 +256,7 @@ function DriverManagementContent() {
           phone: selectedPersonnel.phone,
           linePublicId: selectedPersonnel.linePublicId,
           employeeId: selectedPersonnel.employeeId,
+          startDate: selectedPersonnel.startDate,
           vacationDays: selectedPersonnel.vacationDays,
           sickDays: selectedPersonnel.sickDays,
           personalDays: selectedPersonnel.personalDays,
@@ -439,57 +460,206 @@ function DriverManagementContent() {
                 </button>
               </div>
 
-              <form onSubmit={handleUpdateDriver} className="space-y-4">
-                {/* Avatar Preview Section */}
-                <div className="flex flex-col items-center justify-center p-4 bg-[var(--bg-inset)] rounded-2xl border border-[var(--border)] mb-2">
-                  <UserAvatar
-                    imageUrl={selectedPersonnel.lineProfileImage}
-                    displayName={selectedPersonnel.name || selectedPersonnel.lineDisplayName}
-                    tier={selectedPersonnel.performanceTier}
-                    size="lg"
-                    showTierBadge
-                  />
-                  <p className="mt-2 text-xs font-black uppercase tracking-widest text-[var(--text-muted)]">{selectedPersonnel.lineDisplayName || 'New Driver'}</p>
-                </div>
-
+              <form onSubmit={handleUpdateDriver} className="space-y-3">
                 {/* STEP 1: PENDING STATE */}
                 {selectedPersonnel.status === 'pending' ? (
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5 text-center">
-                      <p className="text-xs font-bold text-amber-500 leading-relaxed">
-                        This employee is waiting for account verification. <br/> Review the details and confirm below.
-                      </p>
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3 p-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-inset)]">
+                      <UserAvatar
+                        imageUrl={selectedPersonnel.lineProfileImage}
+                        displayName={selectedPersonnel.name || selectedPersonnel.lineDisplayName}
+                        tier={selectedPersonnel.performanceTier}
+                        size="md"
+                        showTierBadge
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-black truncate">{selectedPersonnel.name ? `${selectedPersonnel.name} ${selectedPersonnel.surname ?? ''}`.trim() : (selectedPersonnel.lineDisplayName || 'New Driver')}</p>
+                        <p className="text-[9px] font-bold uppercase tracking-widest text-amber-500">Pending verification</p>
+                      </div>
                     </div>
+
+                    {(selectedPersonnel.driverLicenseImageUrl || selectedPersonnel.licenseNumber || selectedPersonnel.idCardFirstNameTh) && (
+                      <div className="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-inset)] space-y-2.5">
+                        <p className="text-[9px] font-black uppercase tracking-widest text-[var(--text-muted)]">Submitted driver license</p>
+
+                        {selectedPersonnel.driverLicenseImageUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => setViewDocImage(selectedPersonnel.driverLicenseImageUrl!)}
+                            className="w-full h-24 rounded-lg overflow-hidden relative border border-[var(--border)] group"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={getProxiedImageUrl(selectedPersonnel.driverLicenseImageUrl)} alt="Driver license" className="absolute inset-0 w-full h-full object-cover" />
+                            <span className="absolute inset-0 flex items-center justify-center gap-1.5 bg-black/0 group-hover:bg-black/40 opacity-0 group-hover:opacity-100 transition-all text-white text-[10px] font-bold uppercase tracking-widest">
+                              <Search className="w-3.5 h-3.5" /> Tap to preview
+                            </span>
+                          </button>
+                        ) : (
+                          <div className="w-full h-24 rounded-lg flex items-center justify-center text-center text-[9px] text-[var(--text-muted)] border border-dashed border-[var(--border)]">
+                            No photo
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                          {selectedPersonnel.idCardNumber && <DocField label="ID No." value={selectedPersonnel.idCardNumber} />}
+                          {selectedPersonnel.licenseType && <DocField label="Type" value={selectedPersonnel.licenseType} />}
+                          {(selectedPersonnel.idCardTitleTh || selectedPersonnel.idCardFirstNameTh) && (
+                            <DocField label="Name (TH)" value={`${selectedPersonnel.idCardTitleTh ?? ''}${selectedPersonnel.idCardFirstNameTh ?? ''} ${selectedPersonnel.idCardLastNameTh ?? ''}`.trim()} />
+                          )}
+                          {selectedPersonnel.licenseNumber && <DocField label="License No." value={selectedPersonnel.licenseNumber} />}
+                          {selectedPersonnel.idCardFirstNameEn && (
+                            <DocField label="Name (EN)" value={`${selectedPersonnel.idCardFirstNameEn} ${selectedPersonnel.idCardLastNameEn ?? ''}`.trim()} />
+                          )}
+                          {selectedPersonnel.licenseExpiryDate && <DocField label="Expiry" value={selectedPersonnel.licenseExpiryDate} />}
+                          {selectedPersonnel.idCardDob && <DocField label="DOB" value={selectedPersonnel.idCardDob} />}
+                        </div>
+
+                        {selectedPersonnel.idCardAddress && (
+                          <div className="pt-1.5 border-t border-[var(--border)]">
+                            <DocField label="Address" value={selectedPersonnel.idCardAddress} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>FLS ID</label>
+                        <input type="text" value={selectedPersonnel.employeeId || ''} onChange={(e) => setSelectedTextField('employeeId', e.target.value)} className="input" placeholder="Enter FLS ID" />
+                      </div>
+                      <div>
+                        <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>Start date</label>
+                        <input type="date" value={selectedPersonnel.startDate || ''} onChange={(e) => setSelectedTextField('startDate', e.target.value)} className="input" />
+                      </div>
+                    </div>
+
+                    {role === 'admin' && (
+                      <div>
+                        <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>Role</label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedRole('driver')}
+                            className={`py-2 rounded-lg text-xs font-black transition-all ${(selectedPersonnel.role ?? 'driver') === 'driver' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-inset)] text-[var(--text-muted)] border border-[var(--border)]'}`}
+                          >
+                            DRIVER
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedRole('leader')}
+                            className={`py-2 rounded-lg text-xs font-black transition-all ${selectedPersonnel.role === 'leader' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-inset)] text-[var(--text-muted)] border border-[var(--border)]'}`}
+                          >
+                            LEADER
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>Branch</label>
+                      {role === 'admin' ? (
+                        <select
+                          value={selectedPersonnel.branch || ''}
+                          onChange={(e) => setSelectedBranchValue(e.target.value || undefined)}
+                          className="input"
+                          required
+                        >
+                          <option value="">-- Select a branch --</option>
+                          {(branchesLoading ? [] : branches).map(b => (
+                            <option key={b.code} value={b.code}>{b.code} - {b.name}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <div className="input flex items-center px-3 text-sm font-bold">
+                          Branch {user?.branch} (based on your access)
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-2xl border border-[var(--border)] overflow-hidden">
+                      <div className="flex items-center gap-2 px-3 py-2 bg-[var(--bg-inset)]">
+                        <CalendarDays className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Leave balances</span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-0 divide-x divide-[var(--border)]">
+                        <div className="p-3">
+                          <label className="block text-[8px] font-black uppercase tracking-widest text-emerald-500 mb-1.5">Annual leave</label>
+                          <input type="number" min="0" max="365" value={selectedPersonnel.vacationDays ?? 10} onChange={(e) => setSelectedQuotaField('vacationDays', Number(e.target.value))} className="w-full text-center text-lg font-black bg-transparent border-0 focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded-lg p-1" />
+                          <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">days</p>
+                        </div>
+                        <div className="p-3">
+                          <label className="block text-[8px] font-black uppercase tracking-widest text-rose-500 mb-1.5">Sick leave</label>
+                          <input type="number" min="0" max="365" value={selectedPersonnel.sickDays ?? 10} onChange={(e) => setSelectedQuotaField('sickDays', Number(e.target.value))} className="w-full text-center text-lg font-black bg-transparent border-0 focus:outline-none focus:ring-1 focus:ring-rose-500 rounded-lg p-1" />
+                          <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">days</p>
+                        </div>
+                        <div className="p-3">
+                          <label className="block text-[8px] font-black uppercase tracking-widest text-amber-500 mb-1.5">Personal leave</label>
+                          <input type="number" min="0" max="365" value={selectedPersonnel.personalDays ?? 5} onChange={(e) => setSelectedQuotaField('personalDays', Number(e.target.value))} className="w-full text-center text-lg font-black bg-transparent border-0 focus:outline-none focus:ring-1 focus:ring-amber-500 rounded-lg p-1" />
+                          <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">days</p>
+                        </div>
+                        <div className="p-3">
+                          <label className="block text-[8px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Unpaid leave</label>
+                          <input type="number" min="0" max="365" value={selectedPersonnel.unpaidDays ?? 3} onChange={(e) => setSelectedQuotaField('unpaidDays', Number(e.target.value))} className="w-full text-center text-lg font-black bg-transparent border-0 focus:outline-none focus:ring-1 focus:ring-slate-400 rounded-lg p-1" />
+                          <p className="text-[8px] text-center opacity-30 uppercase tracking-widest">days</p>
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => {
-                          const updateData: Partial<Personnel> = { status: 'active' };
-                          if ((role as string) === 'leader') {
-                             updateData.role = 'driver';
-                             updateData.branch = user?.branch;
+                          const updateData: Partial<Personnel> = {
+                            status: 'active',
+                            employeeId: selectedPersonnel.employeeId,
+                            startDate: selectedPersonnel.startDate,
+                            branch: selectedPersonnel.branch,
+                            vacationDays: selectedPersonnel.vacationDays,
+                            sickDays: selectedPersonnel.sickDays,
+                            personalDays: selectedPersonnel.personalDays,
+                            unpaidDays: selectedPersonnel.unpaidDays,
+                          };
+                          if (role === 'admin') {
+                            updateData.role = selectedPersonnel.role ?? 'driver';
+                          } else {
+                            updateData.role = 'driver';
+                            updateData.branch = user?.branch;
                           }
                           handleActivate(selectedPersonnel._id, updateData);
                         }}
-                        disabled={actionLoading === selectedPersonnel._id}
-                        className="btn flex-1 h-14 text-sm font-black uppercase tracking-widest disabled:opacity-50 shadow-xl shadow-emerald-500/10"
+                        disabled={!selectedPersonnel.branch || actionLoading === selectedPersonnel._id}
+                        className="btn flex-1 h-12 text-xs font-black uppercase tracking-widest disabled:opacity-50 shadow-lg shadow-emerald-500/10"
                         style={{ background: 'var(--success)', color: 'white' }}
                       >
-                        {actionLoading === selectedPersonnel._id ? 'Processing...' : '1. Confirm employee'}
+                        {actionLoading === selectedPersonnel._id ? 'Processing...' : 'Confirm & activate'}
                       </button>
                       <button
                         type="button"
                         onClick={() => openDeleteModal(selectedPersonnel._id)}
                         disabled={actionLoading === selectedPersonnel._id}
-                        className="btn px-4 h-14 text-sm font-bold disabled:opacity-50"
+                        className="btn px-3 h-12 text-sm font-bold disabled:opacity-50"
                         style={{ background: 'var(--danger)', color: 'white' }}
                       >
-                        <Trash2 className="w-5 h-5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
                 ) : (
                   <>
+                    <div className="flex items-center gap-3 p-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-inset)] mb-3">
+                      <UserAvatar
+                        imageUrl={selectedPersonnel.lineProfileImage}
+                        displayName={selectedPersonnel.name || selectedPersonnel.lineDisplayName}
+                        tier={selectedPersonnel.performanceTier}
+                        size="md"
+                        showTierBadge
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-black truncate">{selectedPersonnel.name ? `${selectedPersonnel.name} ${selectedPersonnel.surname ?? ''}`.trim() : (selectedPersonnel.lineDisplayName || 'New Driver')}</p>
+                        <p className="text-[9px] font-bold uppercase tracking-widest text-[var(--text-muted)]">{selectedPersonnel.employeeId ? `ID ${selectedPersonnel.employeeId}` : selectedPersonnel.branch || 'No branch yet'}</p>
+                      </div>
+                    </div>
+
                     {/* STEP 2: ASSIGN BRANCH & ROLE */}
                     {!selectedPersonnel.branch ? (
                       <div className="space-y-4">
@@ -638,7 +808,12 @@ function DriverManagementContent() {
                             <input type="tel" value={selectedPersonnel.phone || ''} onChange={(e) => setSelectedTextField('phone', e.target.value)} className="input" placeholder="08x-xxxxxxx" />
                           </div>
                         </div>
-                        
+
+                        <div>
+                          <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>Start date</label>
+                          <input type="date" value={selectedPersonnel.startDate || ''} onChange={(e) => setSelectedTextField('startDate', e.target.value)} className="input" />
+                        </div>
+
                         <div>
                           <label className="block text-fluid-xs mb-1" style={{ color: 'var(--text-muted)' }}>Change branch</label>
                           <select
@@ -776,7 +951,17 @@ function DriverManagementContent() {
       </AnimatePresence>
 
       <ProfileModal canViewHistory language="en" user={profileUser} open={showProfile} onClose={closeProfile} />
+      <ImageViewerModal language="en" imageUrl={viewDocImage} onClose={() => setViewDocImage(null)} />
       <BottomNav role={role} />
+    </div>
+  );
+}
+
+function DocField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start justify-between gap-2 text-[10px]">
+      <span className="text-[var(--text-muted)] shrink-0">{label}</span>
+      <span className="text-right text-[var(--text-primary)]">{value}</span>
     </div>
   );
 }

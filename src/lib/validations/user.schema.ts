@@ -19,6 +19,7 @@ export const UpdateUserSchema = z.object({
   surname: z.string().trim().min(1).max(100).optional(),
   phone: z.string().trim().min(1).max(50).optional(),
   employeeId: z.string().trim().min(1).max(50).optional(),
+  startDate: z.string().trim().min(1).max(50).optional(),
   linePublicId: z.string().trim().min(1).max(100).nullable().optional(),
   branch: z.string().trim().min(1).max(100).nullable().optional(),
   status: statusSchema.optional(),
@@ -38,7 +39,28 @@ export const UserByIdSchema = z.object({
   id: objectIdString,
 });
 
+const optionalText = z.string().trim().min(1).max(200).optional();
+
+export const UpdateUserDocumentsSchema = z.object({
+  userId: objectIdString,
+  idCardNumber: optionalText,
+  idCardTitleTh: optionalText,
+  idCardFirstNameTh: optionalText,
+  idCardLastNameTh: optionalText,
+  idCardFirstNameEn: optionalText,
+  idCardLastNameEn: optionalText,
+  idCardDob: optionalText,
+  idCardAddress: z.string().trim().min(1).max(500).optional(),
+  idCardIssueDate: optionalText,
+  idCardExpiryDate: optionalText,
+  licenseNumber: optionalText,
+  licenseType: optionalText,
+  licenseIssueDate: optionalText,
+  licenseExpiryDate: optionalText,
+});
+
 export type UserListQueryInput = z.infer<typeof UserListQuerySchema>;
 export type UpdateUserInput = z.infer<typeof UpdateUserSchema>;
 export type DeleteUserInput = z.infer<typeof DeleteUserSchema>;
 export type UserByIdInput = z.infer<typeof UserByIdSchema>;
+export type UpdateUserDocumentsInput = z.infer<typeof UpdateUserDocumentsSchema>;

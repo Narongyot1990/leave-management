@@ -573,9 +573,21 @@ function LeaderHistoryContent() {
                               </div>
                             )}
                           </div>
-                          <div className="flex items-center gap-2 text-fluid-xs" style={{ color: 'var(--text-secondary)' }}>
-                            <CalendarDays className="w-3.5 h-3.5" strokeWidth={1.5} />
-                            <span>{formatDateThai(request.startDate)} - {formatDateThai(request.endDate)} ({getLeaveDays(request.startDate, request.endDate)} วัน)</span>
+                          <div className="flex items-center justify-between gap-2 text-fluid-xs" style={{ color: 'var(--text-secondary)' }}>
+                            <div className="flex items-center gap-2">
+                              <CalendarDays className="w-3.5 h-3.5" strokeWidth={1.5} />
+                              <span>{formatDateThai(request.startDate)} - {formatDateThai(request.endDate)} ({getLeaveDays(request.startDate, request.endDate)} วัน)</span>
+                            </div>
+                            {request.photoUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setViewingPhotoUrl(request.photoUrl ?? null)}
+                                className="btn btn-ghost px-2.5 py-1 min-h-0 text-fluid-xs shrink-0"
+                              >
+                                <ImageIcon className="w-3.5 h-3.5" />
+                                ดูภาพ
+                              </button>
+                            )}
                           </div>
                           <p className="text-fluid-xs mt-2" style={{ color: 'var(--text-secondary)' }}>{request.reason}</p>
                           {request.status === 'rejected' && request.rejectedReason && (

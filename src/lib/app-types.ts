@@ -48,6 +48,7 @@ export interface LeaveRequestRecord {
   startDate: string;
   endDate: string;
   reason: string;
+  photoUrl?: string;
   status: string;
   rejectedReason?: string;
   approvedBy?: LeavePersonSummary;

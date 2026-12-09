@@ -3,11 +3,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, XCircle, Bell, CalendarDays, Inbox, Phone } from 'lucide-react';
+import { CheckCircle2, XCircle, Bell, CalendarDays, Inbox, Phone, ImageIcon } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import ProfileModal, { type ProfileUser } from '@/components/ProfileModal';
+import ImageViewerModal from '@/components/ImageViewerModal';
 import UserAvatar from '@/components/UserAvatar';
 import { getLeaveTypeMeta } from '@/lib/leave-types';
 import { formatDateThai, getLeaveDays } from '@/lib/date-utils';
@@ -31,6 +32,7 @@ export default function LeaderApprovePage() {
   const [profileUser, setProfileUser] = useState<ProfileUser | null>(null);
   const [showProfile, setShowProfile] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
+  const [viewingPhotoUrl, setViewingPhotoUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchMe = async () => {
@@ -295,9 +297,21 @@ export default function LeaderApprovePage() {
                             <Icon className="w-4 h-4" style={{ color: meta.color }} strokeWidth={1.8} />
                             <span className="text-fluid-sm font-medium" style={{ color: meta.color }}>{meta.label}</span>
                           </div>
-                          <div className="flex items-center gap-2 text-fluid-xs" style={{ color: 'var(--text-secondary)' }}>
-                            <CalendarDays className="w-3.5 h-3.5" strokeWidth={1.5} />
-                            <span>{formatDateThai(request.startDate)} - {formatDateThai(request.endDate)} ({getLeaveDays(request.startDate, request.endDate)} วัน)</span>
+                          <div className="flex items-center justify-between gap-2 text-fluid-xs" style={{ color: 'var(--text-secondary)' }}>
+                            <div className="flex items-center gap-2">
+                              <CalendarDays className="w-3.5 h-3.5" strokeWidth={1.5} />
+                              <span>{formatDateThai(request.startDate)} - {formatDateThai(request.endDate)} ({getLeaveDays(request.startDate, request.endDate)} วัน)</span>
+                            </div>
+                            {request.photoUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setViewingPhotoUrl(request.photoUrl ?? null)}
+                                className="btn btn-ghost px-2.5 py-1 min-h-0 text-fluid-xs shrink-0"
+                              >
+                                <ImageIcon className="w-3.5 h-3.5" />
+                                ดูภาพ
+                              </button>
+                            )}
                           </div>
                           <p className="text-fluid-xs mt-2" style={{ color: 'var(--text-secondary)' }}>{request.reason}</p>
                         </div>
@@ -383,6 +397,7 @@ export default function LeaderApprovePage() {
       </AnimatePresence>
 
       <ProfileModal canViewHistory user={profileUser} open={showProfile} onClose={() => setShowProfile(false)} />
+      <ImageViewerModal imageUrl={viewingPhotoUrl} onClose={() => setViewingPhotoUrl(null)} />
       <BottomNav role="leader" />
     </div>
   );

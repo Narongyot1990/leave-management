@@ -9,6 +9,7 @@ export interface ILeaveRequest extends Document {
   startDate: Date;
   endDate: Date;
   reason: string;
+  photoUrl?: string;
   status: LeaveStatus;
   approvedBy?: string | mongoose.Types.ObjectId;
   approvedAt?: Date;
@@ -28,6 +29,7 @@ const LeaveRequestSchema = new Schema<ILeaveRequest>(
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
     reason: { type: String, required: true },
+    photoUrl: { type: String },
     status: {
       type: String,
       enum: ['pending', 'approved', 'rejected', 'cancelled'],

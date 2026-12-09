@@ -11,8 +11,10 @@ const publicPaths = [
   '/login',
   '/admin/login',
   '/login/callback',
+  '/dev-login',
   '/api/auth/line',
   '/api/auth/leader-login',
+  '/api/auth/dev-login',
   '/api/auth/logout',
   '/api/auth/me',
   '/api/seed',
@@ -104,14 +106,20 @@ function checkRoleAccess(payload: any, pathname: string, request: NextRequest): 
     return NextResponse.next();
   }
 
-  // Pending users (except on home or logout) are restricted
+  // Pending drivers are confined to the onboarding page until activated; pending leaders
+  // (a separate, rarer flow) keep their own home.
   if (status === 'pending') {
-    const isPublicAllowed = pathname === '/home' || pathname === '/leader/home' || pathname === '/login' || pathname === '/admin/login' || pathname.startsWith('/api/auth/logout') || pathname === '/api/auth/me';
-    if (!isPublicAllowed) {
-      if (role === 'leader' || pathname.startsWith('/leader')) {
+    if (role === 'leader') {
+      const isPublicAllowed = pathname === '/leader/home' || pathname === '/login' || pathname === '/admin/login' || pathname.startsWith('/api/auth/logout') || pathname === '/api/auth/me';
+      if (!isPublicAllowed) {
         return NextResponse.redirect(new URL('/leader/home', request.url));
       }
-      return NextResponse.redirect(new URL('/home', request.url));
+      return NextResponse.next();
+    }
+
+    const isPublicAllowed = pathname === '/profile-setup' || pathname === '/login' || pathname === '/admin/login' || pathname.startsWith('/api/auth/logout') || pathname === '/api/auth/me' || pathname.startsWith('/api/users') || pathname.startsWith('/api/documents');
+    if (!isPublicAllowed) {
+      return NextResponse.redirect(new URL('/profile-setup', request.url));
     }
     return NextResponse.next();
   }
