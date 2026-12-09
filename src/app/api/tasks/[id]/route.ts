@@ -59,5 +59,5 @@ export async function DELETE(
 
     await TasksService.remove(payload, id);
     return NextResponse.json({ success: true });
-  }, { allowedRoles: ["leader", "admin"] })(request);
+  }, { requireAuth: true, allowedRoles: ["leader", "admin"] })(request);
 }

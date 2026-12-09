@@ -1,3 +1,5 @@
+import type { LeaderPermissions } from '@/lib/leader-permissions';
+
 export type AppRole = 'driver' | 'leader' | 'admin';
 
 export interface SessionUser {
@@ -23,6 +25,8 @@ export interface SessionUser {
   performanceLevel?: number;
   lastSeen?: string;
   isOnline?: boolean;
+  /** Leader/admin only — effective capability flags (admin is always all-true). */
+  permissions?: LeaderPermissions;
 }
 
 export interface LeavePersonSummary {

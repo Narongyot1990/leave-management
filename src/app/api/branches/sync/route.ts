@@ -5,4 +5,4 @@ import { BranchesService } from "@/services/branches.domain";
 export const POST = apiHandler(async () => {
   const branches = await BranchesService.syncDefaults();
   return NextResponse.json({ success: true, message: "Branches synced successfully", branches });
-}, { allowedRoles: ["admin"] });
+}, { requireAuth: true, allowedRoles: ["admin"] });

@@ -80,12 +80,17 @@ export const POST = apiHandler(async ({ req }) => {
   const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
   const base64Image = image.replace(/^data:image\/\w+;base64,/, "");
 
-  const result = await model.generateContent([
-    DRIVER_LICENSE_PROMPT,
-    { inlineData: { data: base64Image, mimeType: "image/jpeg" } },
-  ]);
-
-  const text = result.response.text();
+  let text: string;
+  try {
+    const result = await model.generateContent([
+      DRIVER_LICENSE_PROMPT,
+      { inlineData: { data: base64Image, mimeType: "image/jpeg" } },
+    ]);
+    text = result.response.text();
+  } catch (err) {
+    console.error("Gemini document scan failed:", err);
+    return NextResponse.json({ success: false, error: "Could not read the document" });
+  }
   const jsonMatch = text.match(/\{[\s\S]*\}/);
 
   if (!jsonMatch) {

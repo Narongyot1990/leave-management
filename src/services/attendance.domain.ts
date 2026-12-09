@@ -9,6 +9,7 @@ import { Leader } from "@/models/Leader";
 import { User } from "@/models/User";
 import { CHANNELS, triggerPusher } from "@/lib/pusher";
 import { getBangkokTime } from "@/lib/date-utils";
+import { assertLeaderPermission } from "@/services/leaders.domain";
 import { badRequest, conflict, forbidden, notFound } from "@/lib/api-errors";
 import type { TokenPayload } from "@/lib/jwt-auth";
 import type {
@@ -399,9 +400,7 @@ export class AttendanceService {
   }
 
   static async reviewCorrection(actor: AttendanceActor, input: AttendanceCorrectionReviewInput) {
-    if (actor.role !== "admin") {
-      throw forbidden("Only admins can approve corrections");
-    }
+    await assertLeaderPermission(actor, "approveAttendanceCorrection");
 
     const current = await correctionRepository.findById(input.id);
     if (!current) {

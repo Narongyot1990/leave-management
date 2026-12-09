@@ -24,6 +24,6 @@ export const POST = apiHandler(async ({ req, payload }) => {
 
   const body = await req.json();
   const input = CreateSubstituteSchema.parse(body);
-  const record = await SubstituteService.create(input);
+  const record = await SubstituteService.create(payload, input);
   return NextResponse.json({ success: true, record });
-}, { allowedRoles: ["leader", "admin"] });
+}, { requireAuth: true, allowedRoles: ["leader", "admin"] });

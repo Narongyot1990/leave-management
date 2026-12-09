@@ -8,6 +8,7 @@ import { SubstituteRecord } from "@/models/SubstituteRecord";
 import type { ISubstituteRecord } from "@/models/SubstituteRecord";
 import { User } from "@/models/User";
 import { WorkSchedule } from "@/models/WorkSchedule";
+import { assertLeaderPermission } from "@/services/leaders.domain";
 import type {
   CreateSubstituteInput,
   ProfileStatsQueryInput,
@@ -52,7 +53,9 @@ export class SubstituteService {
     });
   }
 
-  static async create(input: CreateSubstituteInput) {
+  static async create(actor: OpsActor, input: CreateSubstituteInput) {
+    await assertLeaderPermission(actor, "manageSubstitute");
+
     const record = await SubstituteRecord.create({
       userId: toMixedId(input.userId),
       recordType: input.recordType,
@@ -82,9 +85,7 @@ export class WorkScheduleService {
   }
 
   static async upsert(actor: OpsActor, input: UpsertWorkScheduleInput) {
-    if (actor.role !== "admin" && actor.role !== "leader") {
-      throw badRequest("Forbidden");
-    }
+    await assertLeaderPermission(actor, "manageWorkSchedule");
 
     return WorkSchedule.findOneAndUpdate(
       { userId: input.userId },

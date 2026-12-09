@@ -1,5 +1,6 @@
 import mongoose, { type QueryFilter } from "mongoose";
 import { put } from "@vercel/blob";
+import { dayjs } from "@/lib/dayjs";
 import { conflict, forbidden, notFound, badRequest } from "@/lib/api-errors";
 import type { TokenPayload } from "@/lib/jwt-auth";
 import type {
@@ -14,6 +15,7 @@ import { LeaveRequest } from "@/models/LeaveRequest";
 import { User } from "@/models/User";
 import { Leader } from "@/models/Leader";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
+import { assertLeaderPermission } from "@/services/leaders.domain";
 
 const OT_BACKDATE_LIMIT_DAYS = 35;
 
@@ -278,10 +280,7 @@ export class OtService {
 
   static async review(actor: OtActor, id: string, input: ReviewOtInput) {
     const resolvedActor = await resolveActorAccess(actor);
-
-    if (resolvedActor.role !== "leader" && resolvedActor.role !== "admin") {
-      throw forbidden("Forbidden");
-    }
+    await assertLeaderPermission(resolvedActor, "approveOt");
 
     const otRequest = await otRepository.findByIdWithUser(id);
     if (!otRequest) {
@@ -322,10 +321,7 @@ export class OtService {
 
   static async batchApprove(actor: OtActor, input: BatchApproveOtInput) {
     const resolvedActor = await resolveActorAccess(actor);
-
-    if (resolvedActor.role !== "leader" && resolvedActor.role !== "admin") {
-      throw forbidden("Forbidden");
-    }
+    await assertLeaderPermission(resolvedActor, "approveOt");
 
     const approvedIds: string[] = [];
     const skippedIds: string[] = [];
@@ -437,8 +433,12 @@ function assertWithinBackdateWindow(date: Date) {
 }
 
 function startOfToday() {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  // Use Bangkok's calendar date, not the server process's timezone (UTC in
+  // production), so requests made late night/early morning Thai time aren't
+  // rejected as "future" when the server's own clock is still on the
+  // previous day.
+  const bangkokToday = dayjs().tz("Asia/Bangkok");
+  return new Date(bangkokToday.year(), bangkokToday.month(), bangkokToday.date(), 0, 0, 0, 0);
 }
 
 async function getBranchUserIds(branch: string) {

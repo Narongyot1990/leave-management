@@ -10,6 +10,7 @@ import Sidebar from '@/components/Sidebar';
 import ProfileModal, { type ProfileUser } from '@/components/ProfileModal';
 import ImageViewerModal from '@/components/ImageViewerModal';
 import UserAvatar from '@/components/UserAvatar';
+import PermissionGate from '@/components/PermissionGate';
 import { getLeaveTypeMeta } from '@/lib/leave-types';
 import { formatDateThai, getLeaveDays } from '@/lib/date-utils';
 import type { AppRole, LeaveRequestRecord, SessionUser } from '@/lib/app-types';
@@ -317,6 +318,7 @@ export default function LeaderApprovePage() {
                         </div>
 
                         {/* Action Buttons */}
+                        <PermissionGate user={user} permission="approveLeave" message="คุณไม่มีสิทธิ์อนุมัติใบลา">
                         <div className="p-3 flex gap-2">
                           <button
                             onClick={() => handleAction(request._id, 'approved')}
@@ -342,6 +344,7 @@ export default function LeaderApprovePage() {
                             ไม่อนุมัติ
                           </button>
                         </div>
+                        </PermissionGate>
                       </motion.div>
                     );
                   })}

@@ -12,6 +12,7 @@ import { LeaveRequest, type ILeaveRequest, type LeaveStatus, type LeaveType } fr
 import { User, type IUser } from "@/models/User";
 import { Leader } from "@/models/Leader";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
+import { assertLeaderPermission } from "@/services/leaders.domain";
 
 type LeaveActor = Pick<TokenPayload, "userId" | "role" | "branch">;
 type ResolvedLeaveActor = LeaveActor & {
@@ -299,10 +300,7 @@ export class LeaveService {
 
   static async review(actor: LeaveActor, id: string, input: ReviewLeaveInput) {
     const resolvedActor = await resolveActorAccess(actor);
-
-    if (resolvedActor.role !== "leader" && resolvedActor.role !== "admin") {
-      throw forbidden("Forbidden");
-    }
+    await assertLeaderPermission(resolvedActor, "approveLeave");
 
     const leaveRequest = await leaveRepository.findByIdWithUser(id);
     if (!leaveRequest) {

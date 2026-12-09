@@ -3,6 +3,7 @@ import { put } from "@vercel/blob";
 import { badRequest, forbidden, notFound } from "@/lib/api-errors";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
 import type { TokenPayload } from "@/lib/jwt-auth";
+import { assertLeaderPermission } from "@/services/leaders.domain";
 import { LeaveRequest } from "@/models/LeaveRequest";
 import { SubstituteRecord } from "@/models/SubstituteRecord";
 import { User, type IUser } from "@/models/User";
@@ -72,7 +73,39 @@ export class UsersService {
     if (input.phone !== undefined) updateData.phone = input.phone;
     if (input.linePublicId !== undefined) updateData.linePublicId = input.linePublicId ?? undefined;
 
+    // Leader: ต้องเป็นคนในสาขาเดียวกัน หรือเป็นตัวเอง — fetched early so we also
+    // know the target's current status, which decides whether this is an
+    // onboarding action (still pending) or an edit of an active employee.
+    let targetUser: { status?: string; role?: string } | null = null;
+    if (actor.role === "leader") {
+      targetUser = await User.findById(input.userId).select("status role").lean();
+      if (!targetUser) {
+        throw notFound("User not found");
+      }
+
+      // Leader ไม่สามารถแก้ไข Leader หรือ Admin คนอื่นได้
+      if (targetUser.role === "leader" || targetUser.role === "admin") {
+        throw forbidden("Leaders cannot modify other Leaders or Admins");
+      }
+    }
+
     if (actor.role === "leader" || actor.role === "admin") {
+      const touchesEmployeeFields =
+        input.employeeId !== undefined ||
+        input.startDate !== undefined ||
+        input.status !== undefined ||
+        input.vacationDays !== undefined ||
+        input.sickDays !== undefined ||
+        input.personalDays !== undefined ||
+        input.unpaidDays !== undefined ||
+        input.performanceTier !== undefined ||
+        input.branch !== undefined;
+
+      if (touchesEmployeeFields && actor.role === "leader") {
+        const permissionKey = targetUser?.status === "pending" ? "onboardEmployees" : "editEmployeeData";
+        await assertLeaderPermission(actor, permissionKey);
+      }
+
       if (input.employeeId !== undefined) updateData.employeeId = input.employeeId;
       if (input.startDate !== undefined) updateData.startDate = input.startDate;
       if (input.status !== undefined) updateData.status = input.status;
@@ -94,22 +127,6 @@ export class UsersService {
       updateData.role = input.role;
     }
 
-    // Leader: ต้องเป็นคนในสาขาเดียวกัน หรือเป็นตัวเอง
-    if (actor.role === "leader") {
-      const targetUser = await User.findById(input.userId).lean();
-      if (!targetUser) {
-        throw notFound("User not found");
-      }
-      
-      // Leader ไม่สามารถแก้ไข Leader หรือ Admin คนอื่นได้
-      if (targetUser.role === "leader" || targetUser.role === "admin") {
-        throw forbidden("Leaders cannot modify other Leaders or Admins");
-      }
-      
-      // Leader สามารถแก้ไขได้ทุก field สำหรับคนในสาขาตัวเอง
-      // (ไม่ต้องเช็ค branch เพิ่มเพราะถือว่า leader ดูแลทุกคนในสาขา)
-    }
-
     const user = await User.findByIdAndUpdate(input.userId, updateData, { new: true }).lean();
     if (!user) {
       throw notFound("User not found");
@@ -119,7 +136,10 @@ export class UsersService {
       await triggerPusher(CHANNELS.USERS, EVENTS.DRIVER_ACTIVATED, { userId: input.userId });
     }
     if (input.role !== undefined || input.status !== undefined) {
-      await triggerPusher(`user-${input.userId}`, EVENTS.FORCE_LOGOUT, { reason: "role_or_status_changed" });
+      // useForceLogout listens on the shared "users" channel and filters by
+      // userId client-side — it was never on "user-<id>" (nobody subscribes
+      // to that), and the payload needs userId for that filter to match.
+      await triggerPusher(CHANNELS.USERS, EVENTS.FORCE_LOGOUT, { userId: input.userId, reason: "role_or_status_changed" });
     }
     await triggerPusher(CHANNELS.USERS, EVENTS.DRIVER_UPDATED, { userId: input.userId });
 
@@ -152,6 +172,12 @@ export class UsersService {
     }
 
     const updateData: UpdateQuery<IUser> = { documentsUpdatedAt: new Date() };
+
+    // The driver's name/surname are no longer collected by a separate form —
+    // they come from the scanned ID card. Without this, name/surname stay
+    // empty forever, and both leave and OT creation require them.
+    if (input.idCardFirstNameTh !== undefined) updateData.name = input.idCardFirstNameTh;
+    if (input.idCardLastNameTh !== undefined) updateData.surname = input.idCardLastNameTh;
 
     if (input.idCardNumber !== undefined) updateData.idCardNumber = input.idCardNumber;
     if (input.idCardTitleTh !== undefined) updateData.idCardTitleTh = input.idCardTitleTh;
@@ -209,11 +235,9 @@ export class UsersService {
     if (user.status !== "pending") {
       throw badRequest("Can only delete pending users");
     }
-    
-    // Pending users have no branch - anyone with admin or leader role can delete them
-    if (actor.role !== "admin" && actor.role !== "leader") {
-      throw forbidden("Only admins and leaders can delete users");
-    }
+
+    // Rejecting a pending applicant is part of the onboarding workflow.
+    await assertLeaderPermission(actor, "onboardEmployees");
 
     await SubstituteRecord.deleteMany({ userId: input.id });
     await LeaveRequest.deleteMany({ userId: input.id });

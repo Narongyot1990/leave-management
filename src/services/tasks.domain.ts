@@ -3,6 +3,7 @@ import mongoose, { type QueryFilter } from "mongoose";
 import { forbidden, notFound, badRequest, conflict } from "@/lib/api-errors";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
 import type { TokenPayload } from "@/lib/jwt-auth";
+import { assertLeaderPermission } from "@/services/leaders.domain";
 import {
   Task,
   type ITask,
@@ -153,7 +154,7 @@ export class TasksService {
   }
 
   static async create(actor: TaskActor, input: CreateTaskInput) {
-    assertManager(actor);
+    await assertManager(actor);
 
     const task = await repository.create({
       title: input.title,
@@ -223,7 +224,7 @@ export class TasksService {
   }
 
   static async update(actor: TaskActor, id: string, input: UpdateTaskInput) {
-    assertManager(actor);
+    await assertManager(actor);
 
     const task = await repository.findByIdDocument(id);
     if (!task) {
@@ -245,7 +246,7 @@ export class TasksService {
   }
 
   static async remove(actor: TaskActor, id: string) {
-    assertManager(actor);
+    await assertManager(actor);
 
     const task = await repository.deleteById(id);
     if (!task) {
@@ -369,10 +370,8 @@ function assertTaskAccess(actor: TaskActor, task: TaskLean) {
   }
 }
 
-function assertManager(actor: TaskActor) {
-  if (actor.role !== "leader" && actor.role !== "admin") {
-    throw forbidden("Forbidden");
-  }
+async function assertManager(actor: TaskActor) {
+  await assertLeaderPermission(actor, "manageTasks");
 }
 
 function resolveSubmissionUserId(userId: unknown) {

@@ -15,6 +15,7 @@ import { formatDateThai, formatRelativeTime, isUserOnline } from '@/lib/date-uti
 import { usePusher } from '@/hooks/usePusher';
 import { useBranches } from '@/hooks/useBranches';
 import { useToast } from '@/components/Toast';
+import PermissionGate from '@/components/PermissionGate';
 
 // Rename the internal role state to avoid confusion with the Personnel interface role
 
@@ -615,44 +616,46 @@ function DriverManagementContent() {
                       </div>
                     </div>
 
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const updateData: Partial<Personnel> = {
-                            status: 'active',
-                            employeeId: selectedPersonnel.employeeId,
-                            startDate: selectedPersonnel.startDate,
-                            branch: selectedPersonnel.branch,
-                            vacationDays: selectedPersonnel.vacationDays,
-                            sickDays: selectedPersonnel.sickDays,
-                            personalDays: selectedPersonnel.personalDays,
-                            unpaidDays: selectedPersonnel.unpaidDays,
-                          };
-                          if (role === 'admin') {
-                            updateData.role = selectedPersonnel.role ?? 'driver';
-                          } else {
-                            updateData.role = 'driver';
-                            updateData.branch = user?.branch;
-                          }
-                          handleActivate(selectedPersonnel._id, updateData);
-                        }}
-                        disabled={!selectedPersonnel.branch || actionLoading === selectedPersonnel._id}
-                        className="btn flex-1 h-12 text-xs font-black uppercase tracking-widest disabled:opacity-50 shadow-lg shadow-emerald-500/10"
-                        style={{ background: 'var(--success)', color: 'white' }}
-                      >
-                        {actionLoading === selectedPersonnel._id ? 'กำลัง...' : 'ยืนยันและเปิดใช้งาน'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setDeletingId(selectedPersonnel._id); setShowDeleteModal(true); }}
-                        disabled={actionLoading === selectedPersonnel._id}
-                        className="btn px-3 h-12 text-sm font-bold disabled:opacity-50"
-                        style={{ background: 'var(--danger)', color: 'white' }}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    <PermissionGate user={user} permission="onboardEmployees" message="คุณไม่มีสิทธิ์รับพนักงานใหม่">
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updateData: Partial<Personnel> = {
+                              status: 'active',
+                              employeeId: selectedPersonnel.employeeId,
+                              startDate: selectedPersonnel.startDate,
+                              branch: selectedPersonnel.branch,
+                              vacationDays: selectedPersonnel.vacationDays,
+                              sickDays: selectedPersonnel.sickDays,
+                              personalDays: selectedPersonnel.personalDays,
+                              unpaidDays: selectedPersonnel.unpaidDays,
+                            };
+                            if (role === 'admin') {
+                              updateData.role = selectedPersonnel.role ?? 'driver';
+                            } else {
+                              updateData.role = 'driver';
+                              updateData.branch = user?.branch;
+                            }
+                            handleActivate(selectedPersonnel._id, updateData);
+                          }}
+                          disabled={!selectedPersonnel.branch || actionLoading === selectedPersonnel._id}
+                          className="btn flex-1 h-12 text-xs font-black uppercase tracking-widest disabled:opacity-50 shadow-lg shadow-emerald-500/10"
+                          style={{ background: 'var(--success)', color: 'white' }}
+                        >
+                          {actionLoading === selectedPersonnel._id ? 'กำลัง...' : 'ยืนยันและเปิดใช้งาน'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setDeletingId(selectedPersonnel._id); setShowDeleteModal(true); }}
+                          disabled={actionLoading === selectedPersonnel._id}
+                          className="btn px-3 h-12 text-sm font-bold disabled:opacity-50"
+                          style={{ background: 'var(--danger)', color: 'white' }}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </PermissionGate>
                   </div>
                 ) : (
                   <>
@@ -721,13 +724,15 @@ function DriverManagementContent() {
                             )}
                           </div>
                         </div>
-                        <button 
-                          type="submit" 
-                          disabled={!selectedPersonnel.branch || actionLoading === selectedPersonnel._id} 
+                        <PermissionGate user={user} permission="onboardEmployees" message="คุณไม่มีสิทธิ์รับพนักงานใหม่">
+                        <button
+                          type="submit"
+                          disabled={!selectedPersonnel.branch || actionLoading === selectedPersonnel._id}
                           className="btn btn-primary w-full h-14 text-sm font-black uppercase tracking-widest shadow-xl shadow-blue-500/10"
                         >
                           {actionLoading === selectedPersonnel._id ? 'กำลัง...' : 'บันทึกและเปิดใช้งาน'}
                         </button>
+                        </PermissionGate>
                         <button
                           type="button"
                           onClick={() => handleDeactivate(selectedPersonnel._id)}
@@ -898,9 +903,11 @@ function DriverManagementContent() {
 
                         <div className="flex gap-3 pt-2">
                           <button type="button" onClick={() => setSelectedPersonnel(null)} className="btn btn-secondary flex-1">ยกเลิก</button>
-                          <button type="submit" disabled={actionLoading === selectedPersonnel._id} className="btn btn-primary flex-1 h-12 shadow-lg shadow-[var(--accent)]/10">
-                            {actionLoading === selectedPersonnel._id ? 'กำลัง...' : '3. บันทึกข้อมูล'}
-                          </button>
+                          <PermissionGate user={user} permission="editEmployeeData" message="คุณไม่มีสิทธิ์แก้ไขข้อมูลพนักงาน">
+                            <button type="submit" disabled={actionLoading === selectedPersonnel._id} className="btn btn-primary flex-1 h-12 shadow-lg shadow-[var(--accent)]/10">
+                              {actionLoading === selectedPersonnel._id ? 'กำลัง...' : '3. บันทึกข้อมูล'}
+                            </button>
+                          </PermissionGate>
                         </div>
 
                         <button

@@ -9,6 +9,7 @@ import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import UserAvatar from '@/components/UserAvatar';
 import { usePusher } from '@/hooks/usePusher';
+import { canUseLeaderFeature } from '@/lib/leader-permissions';
 
 const ALL_BRANCHES = ['AYA', 'CBI', 'RA2', 'KSN', 'BBT'];
 const BRANCHES = ALL_BRANCHES;
@@ -200,6 +201,7 @@ export default function LeaderTasksPage() {
 
   const handleCreate = async () => {
     setError('');
+    if (!canUseLeaderFeature(user, 'manageTasks')) { setError('คุณไม่มีสิทธิ์จัดการแบบทดสอบ/หลักสูตร'); return; }
     if (!title.trim()) { setError('กรุณากรอกชื่อ Task'); return; }
     if (questions.some(q => !q.question.trim() || q.options.some(o => !o.trim()))) {
       setError('กรุณากรอกคำถามและตัวเลือกให้ครบ'); return;
@@ -225,6 +227,7 @@ export default function LeaderTasksPage() {
   };
 
   const handleDelete = async (taskId: string) => {
+    if (!canUseLeaderFeature(user, 'manageTasks')) { window.alert('คุณไม่มีสิทธิ์จัดการแบบทดสอบ/หลักสูตร'); return; }
     if (!confirm('ต้องการลบ Task นี้?')) return;
     try {
       const res = await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' });

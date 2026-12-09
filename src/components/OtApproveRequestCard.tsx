@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, XCircle, Clock, Phone, ImageIcon, History } from 'lucide-react';
+import { CheckCircle2, XCircle, Clock, Phone, ImageIcon, History, ShieldAlert } from 'lucide-react';
 import AdminCardShell from '@/components/AdminCardShell';
 import UserAvatar from '@/components/UserAvatar';
 import ImageViewerModal from '@/components/ImageViewerModal';
@@ -38,6 +38,7 @@ interface OtApproveRequestCardProps {
   request: OtApproveRequest;
   index: number;
   actionLoading: string | null;
+  canApprove?: boolean;
   onOpenProfile: (requestUser: OtApproveRequest['userId']) => void;
   onApprove: (requestId: string) => void;
   onReject: (requestId: string) => void;
@@ -47,6 +48,7 @@ export default function OtApproveRequestCard({
   request,
   index,
   actionLoading,
+  canApprove = true,
   language = 'th',
   onOpenProfile,
   onApprove,
@@ -148,31 +150,41 @@ export default function OtApproveRequestCard({
         <p className="text-fluid-xs mt-2" style={{ color: 'var(--text-secondary)' }}>{request.reason}</p>
       </div>
 
-      <div className="p-3 flex gap-2">
-        <button
-          onClick={() => onApprove(request._id)}
-          disabled={actionLoading === request._id}
-          className="btn flex-1 text-fluid-sm font-semibold disabled:opacity-50"
-          style={{ background: 'var(--success)', color: 'white', boxShadow: '0 4px 12px rgba(5,150,105,0.2)' }}
+      {canApprove ? (
+        <div className="p-3 flex gap-2">
+          <button
+            onClick={() => onApprove(request._id)}
+            disabled={actionLoading === request._id}
+            className="btn flex-1 text-fluid-sm font-semibold disabled:opacity-50"
+            style={{ background: 'var(--success)', color: 'white', boxShadow: '0 4px 12px rgba(5,150,105,0.2)' }}
+          >
+            {actionLoading === request._id ? (
+              <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+            ) : (
+              <>
+                <CheckCircle2 className="w-4 h-4" />
+                {language === 'en' ? 'Approve' : 'อนุมัติ'}
+              </>
+            )}
+          </button>
+          <button
+            onClick={() => onReject(request._id)}
+            disabled={actionLoading === request._id}
+            className="btn btn-danger flex-1 text-fluid-sm font-semibold disabled:opacity-50"
+          >
+            <XCircle className="w-4 h-4" />
+            {language === 'en' ? 'Reject' : 'ไม่อนุมัติ'}
+          </button>
+        </div>
+      ) : (
+        <div
+          className="flex items-center gap-2 p-3 text-fluid-xs"
+          style={{ background: 'var(--bg-inset)', color: 'var(--text-muted)' }}
         >
-          {actionLoading === request._id ? (
-            <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-          ) : (
-            <>
-              <CheckCircle2 className="w-4 h-4" />
-              {language === 'en' ? 'Approve' : 'อนุมัติ'}
-            </>
-          )}
-        </button>
-        <button
-          onClick={() => onReject(request._id)}
-          disabled={actionLoading === request._id}
-          className="btn btn-danger flex-1 text-fluid-sm font-semibold disabled:opacity-50"
-        >
-          <XCircle className="w-4 h-4" />
-          {language === 'en' ? 'Reject' : 'ไม่อนุมัติ'}
-        </button>
-      </div>
+          <ShieldAlert className="w-4 h-4 shrink-0" />
+          {language === 'en' ? "You don't have permission to approve this." : 'คุณไม่มีสิทธิ์อนุมัติรายการนี้'}
+        </div>
+      )}
 
       <ImageViewerModal language={language} imageUrl={showPhoto ? request.photoUrl ?? null : null} onClose={() => setShowPhoto(false)} />
       <OtPersonHistoryModal language={language}

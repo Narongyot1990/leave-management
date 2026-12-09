@@ -16,6 +16,8 @@ import type { AppRole, SessionUser } from '@/lib/app-types';
 import { usePusher } from '@/hooks/usePusher';
 import { useBranches } from '@/hooks/useBranches';
 import { useToast } from '@/components/Toast';
+import PermissionGate from '@/components/PermissionGate';
+import { canUseLeaderFeature } from '@/lib/leader-permissions';
 
 export default function LeaderApproveOtPage() {
   const router = useRouter();
@@ -245,20 +247,22 @@ export default function LeaderApproveOtPage() {
             )}
 
             {requests.length > 0 && (
-              <button
-                onClick={handleApproveAll}
-                disabled={batchLoading}
-                className="btn btn-primary w-full text-fluid-sm font-semibold disabled:opacity-50"
-              >
-                {batchLoading ? (
-                  <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                ) : (
-                  <>
-                    <CheckCheck className="w-4 h-4" />
-                    อนุมัติทั้งหมด ({requests.length})
-                  </>
-                )}
-              </button>
+              <PermissionGate user={user} permission="approveOt" message="คุณไม่มีสิทธิ์อนุมัติคำขอรายได้พิเศษ">
+                <button
+                  onClick={handleApproveAll}
+                  disabled={batchLoading}
+                  className="btn btn-primary w-full text-fluid-sm font-semibold disabled:opacity-50"
+                >
+                  {batchLoading ? (
+                    <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                  ) : (
+                    <>
+                      <CheckCheck className="w-4 h-4" />
+                      อนุมัติทั้งหมด ({requests.length})
+                    </>
+                  )}
+                </button>
+              </PermissionGate>
             )}
 
             {loading ? (
@@ -276,6 +280,7 @@ export default function LeaderApproveOtPage() {
                       request={request}
                       index={index}
                       actionLoading={actionLoading}
+                      canApprove={canUseLeaderFeature(user, 'approveOt')}
                       onOpenProfile={(requestUser) => { setProfileUser(requestUser as ProfileUser); setShowProfile(true); }}
                       onApprove={(id) => handleAction(id, 'approved')}
                       onReject={(id) => handleAction(id, 'rejected')}

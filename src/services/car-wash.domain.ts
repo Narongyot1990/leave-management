@@ -4,6 +4,7 @@ import { del, put } from "@vercel/blob";
 import { badRequest, forbidden, notFound } from "@/lib/api-errors";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
 import type { TokenPayload } from "@/lib/jwt-auth";
+import { assertLeaderPermission, hasLeaderPermission } from "@/services/leaders.domain";
 import {
   CarWashActivity,
   type ICarWashActivity,
@@ -170,7 +171,7 @@ export class CarWashService {
     }
 
     const isOwner = commentDoc.userId.toString() === input.visitorId;
-    const isManager = actor.role === "leader" || actor.role === "admin";
+    const isManager = await hasLeaderPermission(actor, "reviewCarWash");
     if (!isOwner && !isManager) {
       throw forbidden("Forbidden");
     }
@@ -181,9 +182,7 @@ export class CarWashService {
   }
 
   static async toggleMark(actor: CarWashActor, id: string, input: MarkActivityInput) {
-    if (actor.role !== "leader" && actor.role !== "admin") {
-      throw forbidden("Forbidden: Management access required");
-    }
+    await assertLeaderPermission(actor, "reviewCarWash");
 
     const activity = await repository.findDocumentById(id);
     if (!activity) {
@@ -205,7 +204,7 @@ export class CarWashService {
     }
 
     const isOwner = activity.userId.toString() === input.visitorId;
-    const isManager = actor.role === "leader" || actor.role === "admin";
+    const isManager = await hasLeaderPermission(actor, "reviewCarWash");
     if (!isOwner && !isManager) {
       throw forbidden("Forbidden");
     }
@@ -225,7 +224,7 @@ export class CarWashService {
     }
 
     const isOwner = activity.userId.toString() === input.visitorId;
-    const isManager = actor.role === "leader" || actor.role === "admin";
+    const isManager = await hasLeaderPermission(actor, "reviewCarWash");
     if (!isOwner && !isManager) {
       throw forbidden("Forbidden");
     }

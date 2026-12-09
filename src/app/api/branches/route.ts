@@ -15,18 +15,18 @@ export const POST = apiHandler(async ({ req }) => {
   const input = CreateBranchSchema.parse(body);
   await BranchesService.create(input);
   return NextResponse.json({ success: true });
-}, { allowedRoles: ["admin"] });
+}, { requireAuth: true, allowedRoles: ["admin"] });
 
 export const PATCH = apiHandler(async ({ req }) => {
   const body = await req.json();
   const input = UpdateBranchSchema.parse(body);
   await BranchesService.update(input);
   return NextResponse.json({ success: true });
-}, { allowedRoles: ["admin"] });
+}, { requireAuth: true, allowedRoles: ["admin"] });
 
 export const DELETE = apiHandler(async ({ req }) => {
   const { searchParams } = new URL(req.url);
   const input = DeleteBranchSchema.parse({ code: searchParams.get("code") ?? undefined });
   await BranchesService.remove(input);
   return NextResponse.json({ success: true });
-}, { allowedRoles: ["admin"] });
+}, { requireAuth: true, allowedRoles: ["admin"] });

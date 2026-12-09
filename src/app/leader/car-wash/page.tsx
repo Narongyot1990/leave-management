@@ -32,6 +32,7 @@ import UserAvatar from '@/components/UserAvatar';
 import LikesPopup from '@/components/LikesPopup';
 import { formatDateThai } from '@/lib/date-utils';
 import { usePusher } from '@/hooks/usePusher';
+import { canUseLeaderFeature } from '@/lib/leader-permissions';
 
 dayjs.extend(isoWeek);
 dayjs.extend(relativeTime);
@@ -418,6 +419,10 @@ export default function LeaderCarWashPage() {
 
   const handleMark = async (activityId: string) => {
     if (!user) return;
+    if (!canUseLeaderFeature(user, 'reviewCarWash')) {
+      window.alert('คุณไม่มีสิทธิ์ตรวจสอบรายการล้างรถ');
+      return;
+    }
     try {
       const res = await fetch(`/api/car-wash/${activityId}`, {
         method: 'PATCH',

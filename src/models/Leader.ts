@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
+import type { LeaderPermissionKey } from '@/lib/leader-permissions';
 
 export interface ILeader extends Document {
   email: string;
@@ -6,6 +7,8 @@ export interface ILeader extends Document {
   name: string;
   branch?: string;
   role?: 'leader' | 'admin';
+  permissionMode?: 'default' | 'custom';
+  permissions?: Partial<Record<LeaderPermissionKey, boolean>>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -17,6 +20,8 @@ const LeaderSchema = new Schema<ILeader>(
     name: { type: String, required: true },
     branch: { type: String },
     role: { type: String, enum: ['leader', 'admin'], default: 'leader' },
+    permissionMode: { type: String, enum: ['default', 'custom'], default: 'default' },
+    permissions: { type: Schema.Types.Mixed },
   },
   { timestamps: true }
 );

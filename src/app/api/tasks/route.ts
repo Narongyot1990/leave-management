@@ -26,4 +26,4 @@ export const POST = apiHandler(async ({ req, payload }) => {
   const input = CreateTaskSchema.parse(body);
   const task = await TasksService.create(payload, input);
   return NextResponse.json({ success: true, task });
-}, { allowedRoles: ["leader", "admin"] });
+}, { requireAuth: true, allowedRoles: ["leader", "admin"] });

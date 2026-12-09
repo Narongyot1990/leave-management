@@ -6,11 +6,14 @@ import {
   generateAccessToken,
   generateRefreshToken,
   getCurrentUser,
+  setAuthCookies,
   type TokenPayload,
 } from "@/lib/jwt-auth";
 import { User } from "@/models/User";
 import { Leader } from "@/models/Leader";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
+import { DEFAULT_LEADER_PERMISSIONS, type LeaderPermissions } from "@/lib/leader-permissions";
+import { resolveLeaderPermissions } from "@/services/leaders.domain";
 import type {
   LeaderLoginInput,
   LeaderProfileUpdateInput,
@@ -35,6 +38,7 @@ type SessionUser = {
   personalDays?: number;
   unpaidDays?: number;
   performanceTier?: string;
+  permissions?: LeaderPermissions;
 };
 
 export class AuthService {
@@ -178,12 +182,29 @@ export class AuthService {
         name: "ITL Administrator",
         role: "admin" as const,
         status: "active",
+        permissions: DEFAULT_LEADER_PERMISSIONS,
       };
     }
 
     const user = await User.findById(payload.userId);
     if (user) {
       await User.findByIdAndUpdate(payload.userId, { lastSeen: new Date(), isOnline: true });
+
+      // The JWT's status/role/branch are a snapshot from login time and don't
+      // update on their own — middleware would otherwise keep enforcing stale
+      // claims (e.g. still "pending" right after activation) for up to the
+      // refresh token's 7-day lifetime. Re-issue cookies as soon as the DB
+      // record has moved on, so the next navigation sees the current state.
+      if (payload.status !== user.status || payload.role !== user.role || payload.branch !== (user.branch || undefined)) {
+        const freshPayload: TokenPayload = {
+          userId: payload.userId,
+          role: user.role,
+          branch: user.branch || undefined,
+          status: user.status,
+        };
+        await setAuthCookies(generateAccessToken(freshPayload), generateRefreshToken(freshPayload));
+      }
+
       return {
         id: String(user._id),
         lineUserId: user.lineUserId,
@@ -213,6 +234,8 @@ export class AuthService {
           name: leader.name,
           branch: leader.branch,
           role: leader.role || payload.role,
+          permissions:
+            leader.role === "admin" ? DEFAULT_LEADER_PERMISSIONS : await resolveLeaderPermissions(String(leader._id)),
         } satisfies SessionUser;
       }
     }

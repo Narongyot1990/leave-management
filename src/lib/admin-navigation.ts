@@ -1,6 +1,6 @@
 import {
   CalendarDays, CheckSquare, ClipboardList, Clock, FileText, Home,
-  MapPin, Rss, Settings, Users,
+  MapPin, Rss, Settings, ShieldCheck, Users,
 } from 'lucide-react';
 
 export const adminNavigation = [
@@ -14,6 +14,7 @@ export const adminNavigation = [
   { href: '/admin/car-wash', label: 'Moments', icon: Rss },
   { href: '/admin/tasks', label: 'Tasks', icon: FileText },
   { href: '/admin/branches', label: 'Branches', icon: MapPin },
+  { href: '/admin/leaders', label: 'Permissions', icon: ShieldCheck },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ] as const;
 

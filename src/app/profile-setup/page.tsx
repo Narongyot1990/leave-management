@@ -179,7 +179,11 @@ export default function ProfileSetupPage() {
 
   usePusher('users', [
     { event: 'driver-activated', callback: (data: { userId: string }) => {
-      if (data.userId === user?.id) router.push('/home');
+      if (data.userId !== user?.id) return;
+      // The session cookie still carries the "pending" status from login;
+      // hit /api/auth/me first so it reissues it as "active" before we
+      // navigate, otherwise middleware bounces us straight back here.
+      fetch('/api/auth/me').finally(() => router.push('/home'));
     } },
   ], waitingForActivation);
 
