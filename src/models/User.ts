@@ -1,5 +1,6 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { PERFORMANCE_TIERS, type PerformanceTier } from '@/lib/profile-tier';
+import type { LeaderPermissionKey } from '@/lib/leader-permissions';
 
 export type DriverStatus = 'pending' | 'active';
 
@@ -43,6 +44,9 @@ export interface IUser extends Document {
   licenseExpiryDate?: string;
   selfieImageUrl?: string;
   documentsUpdatedAt?: Date;
+  /** Only meaningful when role === 'leader'. See src/lib/leader-permissions.ts. */
+  permissionMode?: 'default' | 'custom';
+  permissions?: Partial<Record<LeaderPermissionKey, boolean>>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -88,6 +92,8 @@ const UserSchema = new Schema<IUser>(
     licenseExpiryDate: { type: String },
     selfieImageUrl: { type: String },
     documentsUpdatedAt: { type: Date },
+    permissionMode: { type: String, enum: ['default', 'custom'], default: 'default' },
+    permissions: { type: Schema.Types.Mixed },
   },
   { timestamps: true }
 );

@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { conflict, forbidden, notFound } from "@/lib/api-errors";
 import { Leader } from "@/models/Leader";
+import { User } from "@/models/User";
 import { PermissionAuditLog } from "@/models/PermissionAuditLog";
 import type { CreateLeaderInput, UpdateLeaderInput } from "@/lib/validations/leader.schema";
 import {
@@ -9,7 +10,22 @@ import {
   type LeaderPermissions,
 } from "@/lib/leader-permissions";
 
+/**
+ * Real site leaders are drivers promoted to role "leader" on their User
+ * document (they sign in via LINE, same as drivers) — that's the account
+ * TokenPayload.userId refers to for role "leader". The separate `Leader`
+ * collection (email/password login) is a different, mostly-unused account
+ * type, so it's only checked as a fallback.
+ */
 export async function resolveLeaderPermissions(userId: string): Promise<LeaderPermissions> {
+  const user = await User.findById(userId).select("permissionMode permissions").lean();
+  if (user) {
+    if (user.permissionMode !== "custom" || !user.permissions) {
+      return DEFAULT_LEADER_PERMISSIONS;
+    }
+    return { ...DEFAULT_LEADER_PERMISSIONS, ...user.permissions };
+  }
+
   const leader = await Leader.findById(userId).select("permissionMode permissions").lean();
   if (!leader || leader.permissionMode !== "custom" || !leader.permissions) {
     return DEFAULT_LEADER_PERMISSIONS;

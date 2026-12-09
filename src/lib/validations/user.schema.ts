@@ -1,9 +1,13 @@
 import { z } from "zod";
 import { PERFORMANCE_TIERS } from "@/lib/profile-tier";
+import { LEADER_PERMISSION_KEYS } from "@/lib/leader-permissions";
 
 const objectIdString = z.string().trim().regex(/^[a-f\d]{24}$/i, "Expected ObjectId");
 const roleSchema = z.enum(["driver", "leader", "admin"]);
 const statusSchema = z.enum(["pending", "active"]);
+const leaderPermissionsSchema = z
+  .object(Object.fromEntries(LEADER_PERMISSION_KEYS.map((key) => [key, z.boolean().optional()])))
+  .partial();
 
 export const UserListQuerySchema = z.object({
   status: statusSchema.optional(),
@@ -29,6 +33,8 @@ export const UpdateUserSchema = z.object({
   personalDays: z.number().int().min(0).max(365).optional(),
   unpaidDays: z.number().int().min(0).max(365).optional(),
   performanceTier: z.enum(PERFORMANCE_TIERS).optional(),
+  permissionMode: z.enum(["default", "custom"]).optional(),
+  permissions: leaderPermissionsSchema.optional(),
 });
 
 export const DeleteUserSchema = z.object({

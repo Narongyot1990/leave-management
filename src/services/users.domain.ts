@@ -4,6 +4,8 @@ import { badRequest, forbidden, notFound } from "@/lib/api-errors";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
 import type { TokenPayload } from "@/lib/jwt-auth";
 import { assertLeaderPermission } from "@/services/leaders.domain";
+import type { LeaderPermissionKey } from "@/lib/leader-permissions";
+import { PermissionAuditLog } from "@/models/PermissionAuditLog";
 import { LeaveRequest } from "@/models/LeaveRequest";
 import { SubstituteRecord } from "@/models/SubstituteRecord";
 import { User, type IUser } from "@/models/User";
@@ -127,9 +129,33 @@ export class UsersService {
       updateData.role = input.role;
     }
 
+    const permissionsChanging = input.permissionMode !== undefined || input.permissions !== undefined;
+    if (permissionsChanging && actor.role !== "admin") {
+      throw forbidden("Only admins can change leader permissions");
+    }
+
+    let beforePermissions:
+      | { permissionMode?: string; permissions?: Partial<Record<LeaderPermissionKey, boolean>> }
+      | undefined;
+    if (permissionsChanging) {
+      beforePermissions = await User.findById(input.userId).select("permissionMode permissions").lean() ?? undefined;
+      if (input.permissionMode !== undefined) updateData.permissionMode = input.permissionMode;
+      if (input.permissions !== undefined) updateData.permissions = input.permissions;
+    }
+
     const user = await User.findByIdAndUpdate(input.userId, updateData, { new: true }).lean();
     if (!user) {
       throw notFound("User not found");
+    }
+
+    if (permissionsChanging) {
+      await PermissionAuditLog.create({
+        leaderId: String(user._id),
+        leaderEmail: user.lineDisplayName || user.phone || String(user._id),
+        changedBy: actor.userId,
+        before: { permissionMode: beforePermissions?.permissionMode ?? "default", permissions: beforePermissions?.permissions },
+        after: { permissionMode: user.permissionMode ?? "default", permissions: user.permissions },
+      });
     }
 
     if (input.status === "active") {
@@ -163,6 +189,8 @@ export class UsersService {
       performancePoints: user.performancePoints,
       performanceLevel: user.performanceLevel,
       branch: user.branch,
+      permissionMode: user.permissionMode,
+      permissions: user.permissions,
     };
   }
 
@@ -281,7 +309,7 @@ function buildUserListFilter(actor: UserActor, query: UserListQueryInput): Query
 }
 
 function baseUserSelect() {
-  return "lineUserId linePublicId lineDisplayName lineProfileImage name surname phone employeeId startDate branch status role vacationDays sickDays personalDays unpaidDays performanceTier performancePoints performanceLevel lastSeen isOnline createdAt" + DRIVER_DOCUMENT_FIELDS;
+  return "lineUserId linePublicId lineDisplayName lineProfileImage name surname phone employeeId startDate branch status role vacationDays sickDays personalDays unpaidDays performanceTier performancePoints performanceLevel lastSeen isOnline createdAt permissionMode permissions" + DRIVER_DOCUMENT_FIELDS;
 }
 
 const DRIVER_DOCUMENT_FIELDS =
