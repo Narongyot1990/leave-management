@@ -70,7 +70,6 @@ export default function AdminHomePage() {
   const pendingWork = [
     { label: 'Leave requests', count: counts?.pendingLeaves ?? 0, href: '/admin/approve' },
     { label: 'Extra income requests', count: counts?.pendingOt ?? 0, href: '/admin/approve-ot' },
-    { label: 'Time corrections', count: counts?.pendingCorrections ?? 0, href: '/admin/attendance/corrections' },
     { label: 'Staff accounts awaiting approval', count: counts?.pendingDrivers ?? 0, href: '/admin/drivers?status=pending' },
   ].filter(item => item.count > 0);
 

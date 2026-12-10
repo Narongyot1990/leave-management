@@ -391,7 +391,6 @@ function AdminHistoryContent() {
                 { key: 'leave', label: `Leave (${leavePagination?.total ?? leaves.length})` },
                 { key: 'ot', label: `Extra income (${otPagination?.total ?? otRequests.length})` },
                 { key: 'substitute', label: `Records on behalf of staff (${substitutes.length})` },
-                { key: 'attendance', label: `Attendance (${attendance.length})` },
               ]}
             />
 

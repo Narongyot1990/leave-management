@@ -12,7 +12,6 @@ import {
   Car,
   Rss,
   Contact2,
-  Navigation,
   History as HistoryIcon,
   CalendarDays,
 } from 'lucide-react';
@@ -36,7 +35,6 @@ export default function Sidebar({ role }: { role: 'driver' | 'leader' | 'admin' 
   const driverNavItems: NavItem[] = [
     { icon: FileText, label: 'Leave Request', href: '/leave' },
     { icon: Clock, label: 'Leave History', href: '/leave/history' },
-    { icon: Navigation, label: 'Attendance', href: '/attendance' },
     { icon: CalendarDays, label: 'My schedule', href: '/my-schedule' },
     { icon: Car, label: 'Company Activity', href: '/car-wash' },
     { icon: Users, label: 'Contacts', href: '/contacts' },
@@ -44,7 +42,6 @@ export default function Sidebar({ role }: { role: 'driver' | 'leader' | 'admin' 
   ];
 
   const leaderNavItems: NavItem[] = [
-    { icon: Clock, label: 'Attendance', href: '/leader/attendance' },
     { icon: CalendarDays, label: 'Shift Planner', href: '/leader/shift-planner' },
     { icon: User, label: 'My schedule', href: '/leader/my-schedule' },
     { icon: CheckSquare, label: 'Leave Approval', href: '/leader/approve' },

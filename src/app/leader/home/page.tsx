@@ -123,24 +123,6 @@ export default function LeaderHomePage() {
         <div className="px-4 lg:px-8">
           <div className="max-w-2xl mx-auto space-y-8 pt-4">
 
-            {/* Section 1: Attendance */}
-            <div className="space-y-3">
-               <h3 className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 px-1">Presence</h3>
-               <motion.button
-                 onClick={() => router.push('/leader/attendance')}
-                 whileTap={{ scale: 0.98 }}
-                 className="w-full card p-5 flex items-center gap-4 cursor-pointer group hover:border-[var(--accent)]/30 transition-all shadow-sm"
-               >
-                 <div className="w-12 h-12 rounded-2xl bg-[var(--accent)]/10 flex items-center justify-center text-[var(--accent)] group-hover:scale-110 transition-transform">
-                   <Clock className="w-6 h-6" />
-                 </div>
-                 <div className="text-left">
-                   <p className="text-lg font-black leading-tight">ลงเวลา</p>
-                   <p className="text-[10px] font-bold opacity-40 uppercase tracking-widest">Attendance Clocking</p>
-                 </div>
-               </motion.button>
-            </div>
-
             <div className="flex flex-wrap gap-2">
               <Link href="/leader/shift-planner" className="btn btn-primary min-h-11"><CalendarDays size={16} /> จัดตารางกะ</Link>
               <Link href="/leader/my-schedule" className="btn btn-ghost min-h-11">ตารางกะของฉัน</Link>

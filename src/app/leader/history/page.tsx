@@ -483,7 +483,6 @@ function LeaderHistoryContent() {
                 { key: 'leave', label: `การลา (${leavePagination?.total ?? leaves.length})` },
                 { key: 'ot', label: `รายได้พิเศษ (${otPagination?.total ?? otRequests.length})` },
                 { key: 'substitute', label: `ลงแทน (${substitutes.length})` },
-                { key: 'attendance', label: `ลงเวลา (${attendance.length})` },
               ]}
             />
 
