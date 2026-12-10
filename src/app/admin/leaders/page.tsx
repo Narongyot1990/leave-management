@@ -31,9 +31,31 @@ interface LeaderRow {
 interface AuditLogEntry {
   _id: string;
   changedByEmail?: string;
-  before: { permissionMode: 'default' | 'custom' };
-  after: { permissionMode: 'default' | 'custom' };
+  before: { permissionMode: 'default' | 'custom'; permissions?: Partial<LeaderPermissions> };
+  after: { permissionMode: 'default' | 'custom'; permissions?: Partial<LeaderPermissions> };
   createdAt: string;
+}
+
+const PERMISSION_LABELS_EN: Record<LeaderPermissionKey, string> = Object.fromEntries(
+  LEADER_PERMISSION_GROUPS.flatMap((group) => group.items.map((item) => [item.key, item.labelEn])),
+) as Record<LeaderPermissionKey, string>;
+
+function resolveEffective(entry: { permissionMode: 'default' | 'custom'; permissions?: Partial<LeaderPermissions> }) {
+  if (entry.permissionMode !== 'custom' || !entry.permissions) return DEFAULT_LEADER_PERMISSIONS;
+  return { ...DEFAULT_LEADER_PERMISSIONS, ...entry.permissions };
+}
+
+function describeChange(log: AuditLogEntry): string {
+  if (log.before.permissionMode !== log.after.permissionMode) {
+    return `switched from ${log.before.permissionMode} to ${log.after.permissionMode}`;
+  }
+  const before = resolveEffective(log.before);
+  const after = resolveEffective(log.after);
+  const changed = (Object.keys(after) as LeaderPermissionKey[]).filter((key) => before[key] !== after[key]);
+  if (changed.length === 0) return 'no effective change';
+  return changed
+    .map((key) => `${PERMISSION_LABELS_EN[key]}: ${before[key] ? 'on' : 'off'} → ${after[key] ? 'on' : 'off'}`)
+    .join(', ');
 }
 
 export default function AdminLeadersPage() {
@@ -283,9 +305,8 @@ export default function AdminLeadersPage() {
                                   <ul className="space-y-1">
                                     {auditLog.map((log) => (
                                       <li key={log._id} className="text-fluid-xs text-muted">
-                                        {formatDate(log.createdAt, 'en')} · {log.changedByEmail || 'admin'} changed from
-                                        {log.before.permissionMode === 'custom' ? ' custom' : ' default'} to
-                                        {log.after.permissionMode === 'custom' ? ' custom' : ' default'}
+                                        <span className="font-medium">{formatDate(log.createdAt, 'en')}</span> ·{' '}
+                                        {log.changedByEmail || 'admin'} — {describeChange(log)}
                                       </li>
                                     ))}
                                   </ul>

@@ -9,6 +9,7 @@ import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import { RECORD_TYPES } from '@/lib/leave-types';
 import { usePusher } from '@/hooks/usePusher';
+import PermissionGate from '@/components/PermissionGate';
 
 interface User {
   _id: string;
@@ -233,19 +234,21 @@ export default function SubstitutePage() {
                 <label className="block text-fluid-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>หมายเหตุ (ถ้ามี)</label>
                 <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="input resize-none" placeholder="ระบุรายละเอียด..." />
               </div>
-              <button type="submit" disabled={loading} className="btn btn-primary w-full mt-2">
-                {loading ? (
-                  <span className="flex items-center gap-2">
-                    <div className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                    กำลังบันทึก...
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-2">
-                    <Save className="w-4 h-4" />
-                    บันทึก
-                  </span>
-                )}
-              </button>
+              <PermissionGate user={user} permission="manageSubstitute" message="คุณไม่มีสิทธิ์จัดการคนขับสำรอง">
+                <button type="submit" disabled={loading} className="btn btn-primary w-full mt-2">
+                  {loading ? (
+                    <span className="flex items-center gap-2">
+                      <div className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                      กำลังบันทึก...
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-2">
+                      <Save className="w-4 h-4" />
+                      บันทึก
+                    </span>
+                  )}
+                </button>
+              </PermissionGate>
             </motion.form>
           </div>
         </div>

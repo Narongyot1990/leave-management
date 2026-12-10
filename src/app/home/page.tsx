@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { FileText, History, ClipboardCheck, Umbrella, Thermometer, Briefcase, LogOut, AlertCircle, Clock, CalendarDays } from 'lucide-react';
+import { FileText, History, ClipboardCheck, Umbrella, Thermometer, Briefcase, LogOut, AlertCircle, Clock, CalendarDays, IdCard } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import Sidebar from '@/components/Sidebar';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -21,6 +21,7 @@ const actions = [
   { icon: ClipboardCheck, label: 'งานที่ได้รับ', href: '/tasks', color: 'var(--warning)' },
   { icon: Clock, label: 'ขอรายได้พิเศษ', href: '/ot', color: 'var(--accent)' },
   { icon: History, label: 'ประวัติรายได้พิเศษ', href: '/leave/history?tab=ot', color: 'var(--success)' },
+  { icon: IdCard, label: 'อัปเดตข้อมูลใบขับขี่', href: '/profile-setup', color: 'var(--warning)' },
 ];
 
 export default function DriverHomePage() {
