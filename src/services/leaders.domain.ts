@@ -1,5 +1,4 @@
 import { forbidden } from "@/lib/api-errors";
-import { Leader } from "@/models/Leader";
 import { User } from "@/models/User";
 import { PermissionAuditLog } from "@/models/PermissionAuditLog";
 import {
@@ -11,24 +10,14 @@ import {
 /**
  * Real site leaders are drivers promoted to role "leader" on their User
  * document (they sign in via LINE, same as drivers) — that's the account
- * TokenPayload.userId refers to for role "leader". The separate `Leader`
- * collection (email/password login) has zero documents in production and
- * is only checked as a fallback in case that ever changes.
+ * TokenPayload.userId refers to for role "leader".
  */
 export async function resolveLeaderPermissions(userId: string): Promise<LeaderPermissions> {
   const user = await User.findById(userId).select("permissionMode permissions").lean();
-  if (user) {
-    if (user.permissionMode !== "custom" || !user.permissions) {
-      return DEFAULT_LEADER_PERMISSIONS;
-    }
-    return { ...DEFAULT_LEADER_PERMISSIONS, ...user.permissions };
-  }
-
-  const leader = await Leader.findById(userId).select("permissionMode permissions").lean();
-  if (!leader || leader.permissionMode !== "custom" || !leader.permissions) {
+  if (!user || user.permissionMode !== "custom" || !user.permissions) {
     return DEFAULT_LEADER_PERMISSIONS;
   }
-  return { ...DEFAULT_LEADER_PERMISSIONS, ...leader.permissions };
+  return { ...DEFAULT_LEADER_PERMISSIONS, ...user.permissions };
 }
 
 /** Non-throwing check: true for admins always, for leaders only if granted. */

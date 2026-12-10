@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 import '@/models/User';
 import '@/models/LeaveRequest';
 import '@/models/CarWashActivity';
-import '@/models/Leader';
 import '@/models/SubstituteRecord';
 import '@/models/Attendance';
 import '@/models/AttendanceCorrection';

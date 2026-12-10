@@ -1,4 +1,3 @@
-import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { badRequest, notFound, unauthorized } from "@/lib/api-errors";
 import {
@@ -10,7 +9,6 @@ import {
   type TokenPayload,
 } from "@/lib/jwt-auth";
 import { User } from "@/models/User";
-import { Leader } from "@/models/Leader";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
 import { DEFAULT_LEADER_PERMISSIONS, type LeaderPermissions } from "@/lib/leader-permissions";
 import { resolveLeaderPermissions } from "@/services/leaders.domain";
@@ -139,34 +137,9 @@ export class AuthService {
       };
     }
 
-    const leader = await Leader.findOne({ email: input.email });
-    if (!leader) {
-      throw unauthorized("Invalid credentials");
-    }
-
-    const isValid = await bcrypt.compare(input.password, leader.password);
-    if (!isValid) {
-      throw unauthorized("Invalid credentials");
-    }
-
-    const payload: TokenPayload = {
-      userId: leader._id.toString(),
-      email: leader.email,
-      role: leader.role || "leader",
-      branch: leader.branch,
-      status: "active",
-    };
-
-    return {
-      payload,
-      user: {
-        id: String(leader._id),
-        email: leader.email,
-        name: leader.name,
-        branch: leader.branch,
-        role: leader.role || "leader",
-      },
-    };
+    // Real site leaders sign in via LINE (see loginWithLine) — this
+    // email/password form only ever authenticates the root admin account.
+    throw unauthorized("Invalid credentials");
   }
 
   static async getCurrentSession() {
@@ -229,21 +202,6 @@ export class AuthService {
       } satisfies SessionUser;
     }
 
-    if (payload.role === "leader" || payload.role === "admin") {
-      const leader = await Leader.findById(payload.userId);
-      if (leader) {
-        return {
-          id: String(leader._id),
-          email: leader.email,
-          name: leader.name,
-          branch: leader.branch,
-          role: leader.role || payload.role,
-          permissions:
-            leader.role === "admin" ? DEFAULT_LEADER_PERMISSIONS : await resolveLeaderPermissions(String(leader._id)),
-        } satisfies SessionUser;
-      }
-    }
-
     throw notFound("User not found in system");
   }
 
@@ -286,32 +244,7 @@ export class AuthService {
       };
     }
 
-    const leader = await Leader.findById(input.leaderId);
-    if (!leader) {
-      throw notFound("User not found");
-    }
-
-    if (input.name !== undefined) leader.name = input.name;
-    if (input.branch !== undefined) leader.branch = input.branch;
-    if (input.role !== undefined) leader.role = input.role;
-
-    if (input.currentPassword && input.newPassword) {
-      const isValid = await bcrypt.compare(input.currentPassword, leader.password);
-      if (!isValid) {
-        throw badRequest("Current password is incorrect");
-      }
-      leader.password = await bcrypt.hash(input.newPassword, 12);
-    } else if (input.newPassword && !input.currentPassword) {
-      throw badRequest("Current password is required");
-    }
-
-    await leader.save();
-    return {
-      id: String(leader._id),
-      name: leader.name,
-      branch: leader.branch,
-      role: leader.role,
-    };
+    throw notFound("User not found");
   }
 
   static attachSessionCookies(response: NextResponse, payload: TokenPayload) {
