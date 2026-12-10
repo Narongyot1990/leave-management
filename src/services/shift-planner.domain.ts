@@ -9,7 +9,6 @@ import {
 import { standardShiftTemplates } from '@/lib/shift-planner-presets';
 import type { plannerDriverGroups, plannerPublish, plannerTemplate } from '@/lib/validations/shift-planner.schema';
 import { ShiftPlannerDriverGroups } from '@/models/ShiftPlannerDriverGroups';
-import { Leader } from '@/models/Leader';
 import { LeaveRequest } from '@/models/LeaveRequest';
 import { User } from '@/models/User';
 import { ShiftTemplate, type IShiftTemplate } from '@/models/ShiftTemplate';
@@ -29,11 +28,10 @@ async function resolveBranch(actor: Actor, requested?: string, session?: ClientS
   if (actor.role !== 'leader') throw forbidden();
   if (!mongoose.isValidObjectId(actor.userId)) throw forbidden();
 
-  const leader = await Leader.findById(actor.userId).select('role branch').session(session ?? null).lean();
-  const profile = leader ?? await User.findOne({ _id: actor.userId, status: 'active', role: 'leader' })
+  const profile = await User.findOne({ _id: actor.userId, status: 'active', role: 'leader' })
     .select('role branch').session(session ?? null).lean();
   const own = normalizeBranch(profile?.branch);
-  if (!own || (leader && leader.role === 'admin')) throw forbidden('Your leader account needs an assigned branch.');
+  if (!own) throw forbidden('Your leader account needs an assigned branch.');
   if (requested && normalizeBranch(requested) !== own) throw forbidden('You can only plan shifts for your branch.');
   return own;
 }
@@ -50,24 +48,12 @@ async function roster(actor: Actor, branch: string, session?: ClientSession) {
     employeeId: person.employeeId, lineProfileImage: person.lineProfileImage, role: person.role === 'leader' ? 'leader' : 'driver', branch,
   }));
 
-  if (actor.role === 'admin') {
-    const leaders = await Leader.find({ role: { $ne: 'admin' }, branch: branchFilter(branch) })
-      .select('name branch').session(session ?? null).lean();
-    const known = new Set(rows.map(row => row.id));
-    for (const leader of leaders) {
-      const id = String(leader._id);
-      if (!known.has(id)) rows.push({ id, name: leader.name, role: 'leader', branch });
-    }
-  }
   return rows.sort((a, b) => a.role.localeCompare(b.role) || collator.compare(a.name, b.name));
 }
 
 async function branchesForAdmin() {
-  const [users, leaders] = await Promise.all([
-    User.distinct('branch', { status: 'active', role: { $in: allRoles } }),
-    Leader.distinct('branch', { role: { $ne: 'admin' } }),
-  ]);
-  return [...new Set([...users, ...leaders].map(normalizeBranch).filter(Boolean))].sort(collator.compare);
+  const users = await User.distinct('branch', { status: 'active', role: { $in: allRoles } });
+  return [...new Set(users.map(normalizeBranch).filter(Boolean))].sort(collator.compare);
 }
 
 function templateRoles(template: Pick<IShiftTemplate, 'roles'>) {

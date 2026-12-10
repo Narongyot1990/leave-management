@@ -222,6 +222,10 @@ export class AuthService {
         personalDays: user.personalDays,
         unpaidDays: user.unpaidDays,
         performanceTier: user.performanceTier,
+        // Real site leaders are Users with role "leader" — without this,
+        // every leader-only UI gate (PermissionGate/canUseLeaderFeature)
+        // silently had nothing to check and always showed every action.
+        permissions: user.role === "leader" ? await resolveLeaderPermissions(String(user._id)) : undefined,
       } satisfies SessionUser;
     }
 

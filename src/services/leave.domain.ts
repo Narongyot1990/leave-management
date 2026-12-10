@@ -10,7 +10,6 @@ import type {
 } from "@/lib/validations/leave.schema";
 import { LeaveRequest, type ILeaveRequest, type LeaveStatus, type LeaveType } from "@/models/LeaveRequest";
 import { User, type IUser } from "@/models/User";
-import { Leader } from "@/models/Leader";
 import { CHANNELS, EVENTS, triggerPusher } from "@/lib/pusher";
 import { assertLeaderPermission } from "@/services/leaders.domain";
 
@@ -507,30 +506,14 @@ async function attachApprovedBySummaries<T extends { approvedBy?: unknown }>(rec
     .filter((id) => mongoose.Types.ObjectId.isValid(id))
     .map((id) => new mongoose.Types.ObjectId(id));
 
-  const [users, leaders] = await Promise.all([
+  const users =
     objectIds.length > 0
-      ? User.find({ _id: { $in: objectIds } }).select(USER_SUMMARY_SELECT).lean()
-      : Promise.resolve([]),
-    objectIds.length > 0
-      ? Leader.find({ _id: { $in: objectIds } }).select("name branch role").lean()
-      : Promise.resolve([]),
-  ]);
+      ? await User.find({ _id: { $in: objectIds } }).select(USER_SUMMARY_SELECT).lean()
+      : [];
 
   const userMap = new Map<string, UserSummary>();
   for (const user of users) {
     userMap.set(String(user._id), mapReference(user) as UserSummary);
-  }
-
-  const leaderMap = new Map<string, UserSummary>();
-  for (const leader of leaders) {
-    leaderMap.set(String(leader._id), {
-      _id: String(leader._id),
-      name: leader.name,
-      lineDisplayName: leader.name,
-      branch: leader.branch,
-      role: leader.role,
-      status: "active",
-    });
   }
 
   return records.map((record) => {
@@ -548,7 +531,7 @@ async function attachApprovedBySummaries<T extends { approvedBy?: unknown }>(rec
 
     return {
       ...record,
-      approvedBy: userMap.get(approverId) ?? leaderMap.get(approverId) ?? approverId,
+      approvedBy: userMap.get(approverId) ?? approverId,
     };
   });
 }
@@ -573,15 +556,6 @@ async function resolveActorAccess(actor: LeaveActor): Promise<ResolvedLeaveActor
       ...actor,
       role: user.role ?? actor.role,
       branch: user.branch ?? actor.branch,
-    };
-  }
-
-  const leader = await Leader.findById(actor.userId).select("role branch").lean();
-  if (leader) {
-    return {
-      ...actor,
-      role: (leader.role as TokenPayload["role"]) ?? actor.role,
-      branch: leader.branch ?? actor.branch,
     };
   }
 

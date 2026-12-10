@@ -5,7 +5,6 @@ import {
   type CorrectionStatus,
   type IAttendanceCorrection,
 } from "@/models/AttendanceCorrection";
-import { Leader } from "@/models/Leader";
 import { User } from "@/models/User";
 import { CHANNELS, triggerPusher } from "@/lib/pusher";
 import { getBangkokTime } from "@/lib/date-utils";
@@ -642,8 +641,7 @@ async function resolveIdentity(userId: string) {
   }
 
   if (mongoose.Types.ObjectId.isValid(userId)) {
-    const [user, leader] = await Promise.all([User.findById(userId).lean(), Leader.findById(userId).lean()]);
-    const person = user ?? leader;
+    const person = await User.findById(userId).lean();
     if (person) {
       const personRecord = person as unknown as Record<string, unknown>;
       return {
@@ -653,11 +651,7 @@ async function resolveIdentity(userId: string) {
     }
   }
 
-  const [user, leader] = await Promise.all([
-    User.findOne({ lineUserId: userId }).lean(),
-    Leader.findOne({ email: userId }).lean(),
-  ]);
-  const person = user ?? leader;
+  const person = await User.findOne({ lineUserId: userId }).lean();
   const personRecord = (person ?? {}) as Record<string, unknown>;
 
   return {
